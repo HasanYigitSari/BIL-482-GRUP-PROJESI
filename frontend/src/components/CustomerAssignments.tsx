@@ -72,7 +72,7 @@ export default function CustomerAssignments({ userId, product, refreshStock }: {
   return <section className="panel staff-panel">
     <h2>{tr ? 'Müşteriye ürün ata' : 'Assign to customer'}</h2>
     <label>{tr ? 'Müşteri' : 'Customer'}
-      <select value={customerId} onChange={e => setCustomerId(Number(e.target.value))} disabled={busy}>
+      <select aria-label={tr ? 'Müşteri' : 'Customer'} value={customerId} onChange={e => setCustomerId(Number(e.target.value))} disabled={busy}>
         <option value={0}>{tr ? 'Müşteri seçin' : 'Select a customer'}</option>
         {customers.map(c => <option key={c.id} value={c.id}>#{c.id}{c.email && ` · ${c.email}`}</option>)}
       </select>
