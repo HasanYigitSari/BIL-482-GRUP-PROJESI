@@ -102,3 +102,7 @@ LOGGING = {
         "api.inventory": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }
+
+INVENTORY_KEY = os.environ.get("INVENTORY_MASTER_KEY", "")
+if len(INVENTORY_KEY) < 43 or INVENTORY_KEY.startswith("replace-"):
+    raise ImproperlyConfigured("Set a stable, random INVENTORY_MASTER_KEY before migrating.")

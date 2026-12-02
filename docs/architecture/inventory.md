@@ -1,6 +1,6 @@
 # Inventory and replenishment
 
-One product, **Demo digital link**, demonstrates delivery from stored inventory and automatic replacement. Each order requests one item. URLs under `https://example.invalid/items/` are nonfunctional demonstration data. There are no payments, real integrations, cancellations, redemption checks or expiry rules. Return to the [architecture index](README.md) for surrounding components.
+The seeded product **Demo digital link** demonstrates delivery from stored inventory and automatic replacement. Each order requests one item. URLs under `https://example.invalid/items/` are nonfunctional demonstration data. There are no payments, real integrations, cancellations, redemption checks or expiry rules. Return to the [architecture index](README.md) for surrounding components.
 
 ## Ownership and storage
 
@@ -9,12 +9,20 @@ The existing Django `api` app owns the schema in [models.py](../../backend/api/m
 | Record | Responsibility and database rules |
 | --- | --- |
 | `Product` | Unique code, display name, nonnegative available-stock target, provider key and provider product reference. |
-| `InventoryItem` | Product, URL, provider key/reference, creation time and a one-to-one acquisition link for provenance. Provider references are unique within a provider. Availability means no order references the item; there is no separately maintained stock counter. |
+| `InventoryItem` | Product, lifecycle state, ciphertext, unique keyed fingerprint and creation time. Supplier rows also have a unique supplier reference and an acquisition. Staff imports have no acquisition. Stock is counted from stored states. |
 | `Order` | Owner, product, client request UUID, status, optional one-to-one item and timestamps. `(user, request_id)` is unique. A check requires pending orders to have no item/fulfillment time and fulfilled orders to have both. An item can belong to only one order. |
 | `AcquisitionJob` | UUID doubles as the stable provider request ID. Stores the product, a snapshot of its provider mapping, state, attempt count, retry time and a sanitized error code. A partial unique constraint permits at most one unfinished job per product, including blocked jobs. |
 | `MockProviderControl` | Singleton row `1`, holding shared pause and fail-next flags. Both survive process restarts. |
 
 Items, orders and successful jobs remain stored. Protected foreign keys preserve their ownership/provenance chain; there is no deletion endpoint. Item/product consistency is maintained by the allocation service. Counts come from database queries, so polling summaries are advisory and can change between requests.
+
+## Staff inventory
+
+Viewer, Operator and Administrator can read the product catalog and paginated item metadata. Operator and Administrator can import and invalidate. Administrator maintains product types, staff and demo supply controls. New types have target zero. The catalog polls every four seconds and refreshes the current role after an external change.
+
+`import_codes` accepts 1–100 rows, keeps their original order, and returns a 1-based row number and status. Each code is a case-sensitive string of 1–2,000 printable characters after trimming, with no internal whitespace. Rows commit independently. A database-unique HMAC-SHA256 fingerprint prevents duplicate inserts even across products, concurrent requests and terminal states. Fernet encrypts each code with randomized authenticated encryption. [Code protection](../../backend/api/inventory/protection.py)
+
+`invalidate_item` and `fulfill_waiting` lock the product before invoking the current [item state](../../backend/api/inventory/lifecycle.py). Available permits assignment or invalidation. Both terminal states reject further transitions. Rejected rows, stock listings and transaction logs expose no item value. Legacy self-orders consume only supplier stock. Customer assignment of protected staff imports belongs to Task 2.
 
 ## Ordering and allocation
 
@@ -22,7 +30,7 @@ Items, orders and successful jobs remain stored. Protected foreign keys preserve
 
 1. Locks the requesting user row and checks `(user, request_id)`. This serializes retries even when two requests specify different products. A matching replay returns the existing order; a different product returns `409 request_conflict`.
 2. Locks the product row and creates the new pending order.
-3. Assigns available items to pending orders ordered by `(created_at, id)`. Existing waiting orders therefore precede a new request, even if new stock is available.
+3. Uses the shared State transition to assign available supplier items to pending demo orders ordered by `(created_at, id)`. Existing waiting orders therefore precede a new request, even if new stock is available.
 4. Ensures a durable acquisition job exists if any order is pending or available stock is below target, then commits before returning the order.
 
 The worker and demo mutations also lock the product before changing allocation or acquisition state. The common lock order is user (ordering only), product, then mock control when needed. Provider calls never run inside these transactions. Database uniqueness constraints are the final guard against duplicate items, orders and unfinished jobs.
@@ -59,22 +67,27 @@ Future real adapters must support equivalent durable idempotency or reconciliati
 
 | Method and path | Contract |
 | --- | --- |
-| `GET products/` | `{products: [{id, code, name, available_count, assigned_count}]}`. Each count is per product across accounts. Available items have no linked order. Assigned items have one. Pending orders contribute to neither count. |
-| `POST orders/` | Accepts `{product_id, request_id}` (UUID). Returns `{order}` with `201` for a new order or `200` for a replay. Unknown product: `404`; invalid input: `400`; request/product conflict: `409`. |
-| `GET orders/?page=1` | Current user's orders only, newest `(created_at, id)` first, 20 per page: `{count, next, previous, results}`. |
+| `GET products/` | `{role, products: [{id, code, name, available_count, assigned_count, invalidated_count}]}`. Each count is per product across accounts. Counts follow the retained lifecycle states. Pending orders contribute to neither count. |
+| `POST products/` and `POST products/<id>/` | Administrator creates or updates product `code` and `name`. IDs remain stable. |
+| `GET products/<id>/items/` | All staff. Page of 20 items with ID, product ID, state and creation time. |
+| `POST products/<id>/import/` | Operator or Administrator. Input `{codes: [...]}`, output `{rows: [{row, status}]}` with accepted, duplicate or invalid status. |
+| `POST products/<id>/items/<item_id>/invalidate/` | Operator or Administrator. Returns item metadata on success, 409 for a terminal item. |
+| `POST orders/<id>/link/` | Operator or Administrator. Reveals the owner's fulfilled synthetic supplier link on request. |
+| `POST orders/` | Operator or Administrator. Accepts `{product_id, request_id}` (UUID). Returns `{order}` with `201` for a new order or `200` for a replay. Unknown product: `404`; invalid input: `400`; request/product conflict: `409`. |
+| `GET orders/?page=1` | Operator or Administrator, own orders only, newest `(created_at, id)` first, 20 per page: `{count, next, previous, results}`. |
 | `GET demo/inventory/` | `{paused, fail_next, products}`. Each product has `id`, `name`, `target_stock`, `available_count`, `pending_count`, `fulfilled_count`, and `acquisition` or `null`. |
 | `POST demo/inventory/` | Accepts `{product_id, action, target_stock?}`; returns the same summary. Actions: `pause`, `resume`, `fail_next`, `set_target`, `retry`. Only `set_target` accepts/requires an integer target (0–2147483647). `retry` returns `409` unless a job is blocked. |
 
-An order has `id`, `product_id`, `product_name`, `status`, `url`, `created_at`, and `fulfilled_at`. URL and fulfillment time are null while pending. Order queries and replay lookup are always scoped to the authenticated owner. Summaries contain no URLs, provider request IDs or other users' order records.
+An order has `id`, `product_id`, `product_name`, `status`, `created_at`, and `fulfilled_at`. Fulfillment time is null while pending. Order queries and replay lookup are always scoped to the authenticated owner. Summaries contain no URLs, provider request IDs or other users' order records.
 
-Acquisition summaries expose `state`, `attempts`, `retry_at`, `error_code`, `message`, and `updated_at` for the unfinished job. Demo endpoints return `404` unless `LOCAL_DEVELOPMENT=true`. Their controls and aggregate counts are intentionally shared across signed-in local users; they are not a production administration API.
+Acquisition summaries expose `state`, `attempts`, `retry_at`, `error_code`, `message`, and `updated_at` for the unfinished job. Demo endpoints return `404` unless `LOCAL_DEVELOPMENT=true`. Only Administrators can read or change the simulation.
 
 ## Frontend and local verification
 
-[Inventory.tsx](../../frontend/src/components/Inventory.tsx) adds the product and paginated order history to the account page. [InventoryDemo.tsx](../../frontend/src/components/InventoryDemo.tsx) contains the local controls. [lib/inventory.ts](../../frontend/src/lib/inventory.ts) defines API types and calls the shared [api.ts](../../frontend/src/lib/api.ts) helper.
+[StaffInventory.tsx](../../frontend/src/components/StaffInventory.tsx) owns the product selector, metadata, row results and permitted item actions. [StaffAdmin.tsx](../../frontend/src/components/StaffAdmin.tsx) manages accounts. [Inventory.tsx](../../frontend/src/components/Inventory.tsx) preserves personal demo orders under the PA2 section. [InventoryDemo.tsx](../../frontend/src/components/InventoryDemo.tsx) contains the local controls. [lib/inventory.ts](../../frontend/src/lib/inventory.ts) defines API types and calls the shared [api.ts](../../frontend/src/lib/api.ts) helper.
 
-Visible data refreshes two seconds after the preceding batch settles. Requests within a batch run together; batches do not overlap, including on failure. Hiding or unmounting the page cancels requests and polling; returning to the page refreshes immediately. A `404` demo response hides the panel. Session expiry uses the shared authentication event and redirects to signin.
+Legacy demo data refreshes two seconds after the preceding batch settles. Requests within a batch run together; batches do not overlap, including on failure. Hiding or unmounting the page cancels requests and polling; returning to the page refreshes immediately. A `404` demo response hides the panel. Session expiry uses the shared authentication event and redirects to signin.
 
 Before submitting, the component persists `{product_id, request_id}` in `sessionStorage` under `inventory-manager:order-request:<userId>`. An ambiguous failure or refresh preserves it and shows **Retry last order**. A successful response clears it; a later explicit order click creates a new UUID. Definitive `400`/`404`/`409` responses clear the rejected request. Writable session storage is required to submit. Storage is tab-scoped: closing/clearing the tab loses this retry aid, while committed orders remain in the database and order history.
 
-Delivered URLs are shown as copyable text, labeled nonfunctional, rather than navigation links. Runtime integration, readiness and logs are documented in [local-runtime.md](local-runtime.md). Static checks and the manual scenarios to run after authorized startup are in the [README](../../README.md#inventory-walkthrough). Automated tests remain deferred.
+Explicitly revealed demo URLs are shown as copyable text, labeled nonfunctional, rather than navigation links. Runtime integration, readiness and logs are documented in [local-runtime.md](local-runtime.md). Static checks and the manual scenarios to run after authorized startup are in the [README](../../README.md#inventory-walkthrough). Automated tests remain deferred.

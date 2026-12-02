@@ -14,16 +14,13 @@ This course project develops a digital inventory and order fulfillment system fo
 
 The prototype uses React, TypeScript, and Vite for the browser UI, Django REST Framework and WebAuthn for the API and passkey accounts, and PostgreSQL for persistent data. A separate Python worker fulfills pending orders and replenishes stock.
 
-- Create an account and sign in with a passkey.
-- View shared stock for one demo digital product and place orders from your account.
-- Receive an available item immediately, or wait for fulfillment when stock is empty. Pending orders are fulfilled oldest first.
-- View your own order history and assigned demo links. Each inventory item is delivered at most once.
-- Replenish stock toward a configurable target, initially three items, with durable acquisition jobs and retries.
-- Use the shared local simulation controls to pause supply, change the target, and exercise failure recovery.
+- Enroll a staff passkey with a one-day invitation. Existing passkeys continue to sign in.
+- View product quantities and paginated item metadata as a Viewer.
+- Import a batch of digital codes and invalidate available items as an Operator. Accepted codes are encrypted and globally deduplicated across retained states.
+- Invite or disable staff, assign roles, maintain product types and manage the local supply simulation as an Administrator.
+- Use the PA2 demo to order a synthetic supplier link and explicitly reveal your own fulfilled order. The worker still replenishes a configurable fixed target and retries durable jobs.
 
-The existing course specifications describe a broader system with Viewer, Operator, and Administrator roles, customer records, encrypted digital codes, adaptive replenishment policies, and a proposed FastAPI backend. In the current Django prototype, signed-in users order mock links for themselves, and a configured stock target drives replenishment. The [architecture guides](docs/architecture/README.md) document implemented behavior, and the [course documents](#documentation) describe the intended project requirements.
-
-Demo links use `example.invalid` and are nonfunctional. Account recovery, backup passkeys, real supplier integrations, payments, production deployment, and automated tests are deferred. Use development accounts, since losing the only passkey currently means losing access to that account.
+The PA3 customer assignment workflow and adaptive policies are planned for Tasks 2 and 3. The [architecture guides](docs/architecture/README.md) describe the implemented Django/DRF system. Demo links use `example.invalid`. Retain the enrolled passkey for each development account.
 
 ## Prerequisites
 
@@ -84,26 +81,26 @@ npm --prefix frontend run typecheck
 npm --prefix frontend run build
 ```
 
-After starting the app, manually:
+### Staff enrollment and Task 1 walkthrough
 
-1. Create a username and approve the passkey prompt. Confirm the account page shows the username.
-2. Refresh and confirm you remain signed in.
-3. Sign out; visiting `/account` should return you to signin.
-4. Sign in with the saved passkey and confirm the same account appears.
-5. While signed out, try the same username with different letter casing; it must be rejected.
-6. Cancel a passkey prompt and retry. Cancellation must not create an account.
-7. In a separate signed-out browser session, `/api/v1/auth/me/` should return HTTP 401.
+1. After `make start`, issue the first Administrator invitation from the checkout with `backend/.venv/bin/python backend/manage.py bootstrap_admin omer_admin`. The command prints the one-time invitation. Repeating it for this username before enrollment replaces the previous invitation.
+2. Open [Accept staff invitation](http://localhost:5173/signup), enter the invited username and token, and approve the passkey prompt. Sign out and sign back in with the same passkey. Administrators can issue subsequent invitations under **Staff access**. Each expires after 24 hours.
+3. Under **Manage product types**, create a product (for example, code `workshop`). New product types start with a target of zero, so the worker will leave its stock steady. Create an Operator and a Viewer. Use a separate browser profile for each.
+4. As the Operator, select the new product. Import a synthetic code, the same code again, and `two words` on three lines. Expect **Accepted**, **Rejected · duplicate code**, **Rejected · invalid format**, and one available item. Invalidate its row, then reimport the first code. Expect zero available, one invalidated, and a duplicate rejection.
+5. As the Viewer, select the same product and inspect the retained row. Only stock controls are available. A CSRF-authenticated POST to the import endpoint returns 403. The Administrator can change this account's role or disable it from **Staff access**.
+
+`make start` generates the inventory master key in the private `backend/.env` and prepares older PA2 environments before migration. Keep that file with your private backups. Restoring encrypted inventory requires the original key. [Key and upgrade details](docs/architecture/local-runtime.md#configuration-and-persistent-state)
 
 ### Inventory walkthrough
 
-These are manual scenarios to run after starting the app; static checks do not verify live allocation or migrations.
+For the PA2 walkthrough, use an Administrator and expand **PA2 demo orders**. Operators can order and reveal their own demo links. Supply simulation requires an Administrator.
 
-1. On the account page, wait for **Demo digital link** to show three available. Order once. The catalog’s assigned count should rise by one, a link should appear in **My orders**, and replenishment should bring available stock back to three. Copy the link; it is deliberately nonfunctional.
+1. On the account page, wait for **Demo digital link** to show three available. Order once. The catalog’s assigned count should rise by one, **Reveal demo link** should appear in **My orders**, and replenishment should bring available stock back to three. Reveal and copy the link; it is deliberately nonfunctional.
 2. Open **Local simulation**, pause supply, and wait for any underway attempt to finish. Order until stock is empty, then place two more orders. They should remain pending. Refresh: the orders and pause setting should remain.
 3. Resume supply. The oldest pending order should become ready first, then the next; afterward available stock should return to three. Orders are displayed newest first, so compare their order numbers/timestamps.
 4. With full stock, choose **Fail next attempt**, then order. The replacement should enter retry with a five-second delay and then succeed. The resulting stock count should be three, with no duplicate delivered item. Logs show sanitized acquisition IDs/statuses.
 5. To check replay, use browser developer tools to resend an `orders/` POST with the same `product_id`, `request_id`, session and CSRF token. Expect `200` and the same order ID; a new UUID returns `201`. After an ambiguous network failure or refresh during submission, use **Retry last order** in the page. It retains the original UUID. An expired CSRF token requires a fresh token from `/api/v1/auth/csrf/` before a manual resend.
-6. Use two browser profiles with different signed-in accounts and order concurrently. Each must receive a distinct URL and see only its own history. A signed-out `/api/v1/orders/` request must return `401`. Demo controls/counts are intentionally shared locally and never list other users' links.
+6. Use two browser profiles with different Operator or Administrator accounts and order concurrently. Each must receive a distinct URL and see only its own history. A signed-out `/api/v1/orders/` request must return `401`. Demo controls/counts are intentionally shared locally and never list other users' links.
 7. During an acquisition, run `make stop`, then `make start`. A graceful stop may finish the attempt first; committed orders and items must survive. For an abrupt-interruption check, find the current `inventory` PID in `.local/run/processes.json`, terminate only that worker with `kill -KILL <worker-pid>` while an attempt is running, then use `make start`. Compare `acquisition_started` entries in `.local/inventory.log`: the interrupted job must resume with the same UUID and a higher attempt count. Already completed jobs must not be acquired again.
 8. Lower the stock target: existing inventory stays. With target zero, pending demand still causes acquisition. Restore target three afterward. Retry a blocked job with **Retry acquisition** if a permanent configuration/result error occurs; the fail-next control deliberately creates a temporary failure only.
 9. `make stop` must stop the worker and both web servers before the project database. When you intentionally want a full reset, `make clear` must remove all inventory/runtime state; the next start seeds fresh defaults. Neither command manages the existing Homebrew cluster.
@@ -121,6 +118,7 @@ The numbered course documents are in `docs/`, assignment briefs and policies are
 | [Project plan](docs/2_Project%20Plan%20Document.md) | Course delivery plan and responsibilities. |
 | [Software requirements](docs/3_Software%20Requirements%20Specification%20Document.md) | Requirements, use cases, and associated diagrams. |
 | [Software design document](docs/4_Software%20Design%20Document.md) | PA2 draft for UC-04, including current design, remaining requirements, traceability, and an embedded document task matrix. |
+| [PA3 design document](docs/5_Software%20Design%20Document.md) | Staff permissions, protected inventory, migration, verification and work planned for the remaining use cases. |
 | [PA1 assignment brief](docs/assignments/Project_Assignment_1.pdf) | Original planning and requirements assignment. |
 | [PA2 assignment brief](docs/assignments/Project_Assignment_2.pdf) | Selected use case implementation and software design deliverables. |
 | [Assignment policy](docs/assignments/assignment-policy.md) | Group contributions and evaluation requirements. |

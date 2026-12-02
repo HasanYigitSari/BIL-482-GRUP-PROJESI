@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { ApiError } from '../lib/api';
+import { api, ApiError } from '../lib/api';
 import { useLocale } from '../lib/i18n';
 import { getDemo, getOrders, getProducts, inventoryError, placeOrder, type DemoState, type OrderPage, type Product, type Submission } from '../lib/inventory';
 import InventoryDemo from './InventoryDemo';
@@ -14,7 +14,7 @@ function storedSubmission(key: string): Submission | null {
   return null;
 }
 
-export default function Inventory({ userId }: { userId: number }) {
+export default function Inventory({ userId, administrator }: { userId: number; administrator: boolean }) {
   const storageKey = `inventory-manager:order-request:${userId}`;
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<OrderPage | null>(null);
@@ -24,6 +24,7 @@ export default function Inventory({ userId }: { userId: number }) {
   const [pollError, setPollError] = useState('');
   const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
+  const [revealed, setRevealed] = useState<{ id: number; url: string } | null>(null);
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [pending, setPending] = useState<Submission | null>(() => storedSubmission(storageKey));
   const [busy, setBusy] = useState(false);
@@ -38,7 +39,7 @@ export default function Inventory({ userId }: { userId: number }) {
     let again = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let controller: AbortController | undefined;
-    let demoAvailable = true;
+    let demoAvailable = administrator;
     setLoading(true);
 
     async function update() {
@@ -92,7 +93,7 @@ export default function Inventory({ userId }: { userId: number }) {
       document.removeEventListener('visibilitychange', visibility);
       refresh.current = () => {};
     };
-  }, [page, userId]);
+  }, [page, userId, administrator]);
 
   async function submit(productId: number) {
     if (submitting.current) return;
@@ -130,6 +131,15 @@ export default function Inventory({ userId }: { userId: number }) {
     } finally {
       submitting.current = false;
       setBusy(false);
+    }
+  }
+
+  async function reveal(id: number) {
+    try {
+      const { url } = await api<{ url: string }>(`orders/${id}/link/`, {});
+      setRevealed({ id, url });
+    } catch (error) {
+      setActionError(inventoryError(error));
     }
   }
 
@@ -406,9 +416,9 @@ export default function Inventory({ userId }: { userId: number }) {
                     )}
                   </div>
 
-                  {order.url ? (
+                  {revealed?.id === order.id ? (
                     <div className="order-delivery-box">
-                      <code className="inventory-link">{order.url}</code>
+                      <code className="inventory-link">{revealed.url}</code>
                       <div className="inventory-copy">
                         <span>
                           {isTr
@@ -417,7 +427,7 @@ export default function Inventory({ userId }: { userId: number }) {
                         </span>
                         <button
                           className="text-button copy-btn"
-                          onClick={() => { void copy(order.url!, order.id); }}
+                          onClick={() => { void copy(revealed.url, order.id); }}
                         >
                           {copiedId === order.id
                             ? (isTr ? '✓ Kopyalandı (Copied)' : '✓ Copied')
@@ -425,6 +435,10 @@ export default function Inventory({ userId }: { userId: number }) {
                         </button>
                       </div>
                     </div>
+                  ) : order.status === 'fulfilled' ? (
+                    <button className="text-button" onClick={() => { void reveal(order.id); }}>
+                      {isTr ? 'Demo bağlantısını göster' : 'Reveal demo link'}
+                    </button>
                   ) : (
                     <p className="inventory-hint pending-delivery-note">
                       <span className="spinner" aria-hidden="true" />

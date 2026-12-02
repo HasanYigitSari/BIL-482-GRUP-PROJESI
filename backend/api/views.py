@@ -10,7 +10,7 @@ from rest_framework.views import APIView
 
 from . import services
 from .errors import AuthError
-from .serializers import AccountSerializer, CompleteSerializer, SignupSerializer
+from .serializers import AccountSerializer, CompleteSerializer, EnrollmentSerializer
 
 
 logger = logging.getLogger("api.security")
@@ -57,9 +57,9 @@ class SignupBeginView(PublicAuthView):
     def post(self, request):
         services.rate_limit(request, "signup")
         require_signed_out(request)
-        serializer = SignupSerializer(data=request.data)
+        serializer = EnrollmentSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        return Response(services.begin_signup(request.session, serializer.validated_data["username"]))
+        return Response(services.begin_signup(request.session, **serializer.validated_data))
 
 
 class SignupCompleteView(PublicAuthView):

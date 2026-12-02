@@ -12,6 +12,10 @@ class SignupSerializer(serializers.Serializer):
         return value
 
 
+class EnrollmentSerializer(SignupSerializer):
+    invitation = serializers.CharField(max_length=100, trim_whitespace=True)
+
+
 class CompleteSerializer(serializers.Serializer):
     ceremony_id = serializers.UUIDField()
     credential = serializers.DictField(allow_empty=False)
@@ -20,4 +24,4 @@ class CompleteSerializer(serializers.Serializer):
 class AccountSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ["id", "username"]
+        fields = ["id", "username", "role"]

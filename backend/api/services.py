@@ -27,7 +27,7 @@ from webauthn.helpers.structs import (
 )
 
 from .errors import AuthError
-from .models import Ceremony, Passkey, RateLimitBucket, User, random_user_handle
+from .models import Ceremony, Passkey, RateLimitBucket, User
 
 
 logger = logging.getLogger("api.security")
@@ -70,11 +70,33 @@ def create_ceremony(session, operation, **fields):
         )
 
 
-def begin_signup(session, username):
-    if User.objects.filter(username=username).exists():
-        raise AuthError("username_taken", "That username is already taken.", 409)
+def renew_invitation(user):
+    invitation = secrets.token_urlsafe(32)
+    digest = salted_hmac("staff-enrollment", invitation, algorithm="sha256").hexdigest()
+    user.enrollment_digest = digest
+    user.enrollment_expires = timezone.now() + timedelta(days=1)
+    user.save(update_fields=["enrollment_digest", "enrollment_expires"])
+    return invitation
+
+
+@transaction.atomic
+def invite_staff(username, role):
+    user = User.objects.create_user(username=username, role=role)
+    return user, renew_invitation(user)
+
+
+def invited_staff(query, **lookup):
+    user = query.filter(is_active=True, enrollment_expires__gt=timezone.now(), **lookup).first()
+    if user is None or not user.enrollment_digest:
+        raise AuthError("invalid_invitation", "This invitation is invalid, expired or already used.", 403)
+    return user
+
+
+def begin_signup(session, username, invitation):
+    digest = salted_hmac("staff-enrollment", invitation, algorithm="sha256").hexdigest()
+    user = invited_staff(User.objects, username=username, enrollment_digest=digest)
     ceremony = create_ceremony(
-        session, Ceremony.Operation.SIGNUP, username=username, user_handle=random_user_handle()
+        session, Ceremony.Operation.SIGNUP, username=username, enrollment_digest=digest, user_handle=bytes(user.webauthn_user_handle)
     )
     options = generate_registration_options(
         rp_id=settings.WEBAUTHN_RP_ID,
@@ -135,11 +157,11 @@ def complete_signup(session, ceremony_id, credential):
                 raise AuthError("invalid_passkey", "The passkey could not be verified. Please try again.") from exc
             if len(verified.credential_id) > 1023:
                 raise AuthError("invalid_passkey", "This credential is not supported.")
-            if User.objects.filter(username=ceremony.username).exists():
-                raise AuthError("username_taken", "That username is already taken.", 409)
-            user = User.objects.create_user(
-                username=ceremony.username, webauthn_user_handle=bytes(ceremony.user_handle)
-            )
+            user = invited_staff(User.objects.select_for_update(), username=ceremony.username,
+                                 webauthn_user_handle=bytes(ceremony.user_handle), enrollment_digest=ceremony.enrollment_digest)
+            user.enrollment_digest = ""
+            user.enrollment_expires = None
+            user.save(update_fields=["enrollment_digest", "enrollment_expires"])
             Passkey.objects.create(
                 user=user,
                 credential_id=verified.credential_id,

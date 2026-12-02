@@ -1,0 +1,36 @@
+# PA3 Task Matrix
+
+**Project** · DAFS — Demand-Adaptive Inventory and Instant Order Fulfillment System
+**Submission date** · 5 December 2026
+**Version** · Task 1, 2 December 2026
+
+## Table of contents
+
+1. [Assignment workload](#1-assignment-workload)
+2. [Contributions by team member](#2-contributions-by-team-member)
+
+## 1. Assignment workload
+
+The PA3 split assigns Tasks 1–4 to Ömer, followed by independent additions from Deren and Hasan. The acceptance-test IDs identify the checks associated with each task. Record each member’s actual work in section 2 as implementation, review and testing proceed.
+
+| Task | Proposed lead | Expected result | Acceptance checks or deliverable |
+| --- | --- | --- | --- |
+| UC-01 · Manage inventory items with State | Ömer Kılınç | Batch import reports accepted and rejected entries, encrypts codes and detects duplicates. Invalidating an available item removes it from stock and preserves its record. | AT-01, AT-04, AT-12, AT-13 |
+| UC-02 · Assign an item to a customer with State | Ömer Kılınç | One transaction records the customer, staff member, item and time. A matching retry returns the same assignment. Empty stock produces an immediate rejection. | AT-02, AT-03, AT-08, AT-11, AT-19 |
+| UC-01–03 · Staff dashboard and API permissions | Ömer Kılınç | Viewers inspect stock, Operators manage items and customer assignments, and Administrators maintain product types and policies. Direct API requests enforce the same permissions as the dashboard. | AT-05, AT-10, AT-17, AT-19 |
+| UC-03 · Configure replenishment with Strategy | Ömer Kılınç | An Administrator saves a valid per-product policy. The worker uses it on the next evaluation. Invalid input preserves the previous policy. | AT-05, AT-06, AT-16 |
+| UC-04 · Integrate the PA2 worker and supplier Adapters | Ömer Kılınç | Two simulated supplier contracts feed the same protected import path. Recovery and replay preserve stock accuracy. | AT-07, AT-09, AT-13, AT-18 |
+| Run acceptance checks and prepare the Excel report | All members for their components | Each executed test has steps, an executor, time, environment, expected and actual results, logs, status and notes. Record measured performance and the independent setup checks. | Excel test report, including AT-14 and AT-15 |
+| Task A · Import result filtering and independent setup | Deren Berk | Add totals and rejected-row filtering, verify setup on another machine. | AT-01, AT-10, AT-15 |
+| Task B · Supplier identity during retry | Hasan Yiğit Sarı | Identify the recorded supplier and verify recovery for each simulator. | AT-07, AT-09 |
+| Update the design and prepare the demo | Ömer Kılınç, then each reviewer | Extend the PA2 design and diagrams, map requirements to source and test results, and verify the README walkthrough against the demo commit. | [PA3 design document](5_Software%20Design%20Document.md) and reviewer walkthrough |
+
+## 2. Contributions by team member
+
+Add a row for each contribution. Identify the task or use case, the file or component, and what the member implemented, wrote, reviewed or tested. Link the supporting commit or pull request. For test execution, identify the Excel row and its logs. Record document-specific authorship in [Appendix A of the design document](5_Software%20Design%20Document.md#appendix-a--task-matrices).
+
+| Team member | Student number | Task and actual contribution | Files, sections or test IDs | Evidence | Status |
+| --- | --- | --- | --- | --- | --- |
+| Ömer Kılınç | 261111011 | Task 1 staff enrollment, permissions, encrypted imports, State transitions, dashboard, migration and design (with Codex). | `backend/api/`, `frontend/src/`, migrations 0003–0004, architecture guides, PA3 design. | Task 1 feature commit containing this row, design Appendix B and acceptance workbook rows AT-01/05/12/13. | Verified locally |
+| Deren Berk | 221101068 | — | — | — | Pending entry |
+| Hasan Yiğit Sarı | 231101050 | — | — | — | Pending entry |

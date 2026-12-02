@@ -6,6 +6,7 @@ import { useLocale } from '../lib/i18n';
 
 export default function SignUp({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
   const [username, setUsername] = useState('');
+  const [invitation, setInvitation] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const supported = passkeysAvailable();
@@ -22,7 +23,7 @@ export default function SignUp({ onAuthenticated }: { onAuthenticated: (user: Us
     setBusy(true);
     setError('');
     try {
-      onAuthenticated(await signup(username));
+      onAuthenticated(await signup(username, invitation));
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -31,93 +32,10 @@ export default function SignUp({ onAuthenticated }: { onAuthenticated: (user: Us
   }
 
   return (
-    <div className="auth-layout">
-      <aside className="auth-showcase" aria-label={isTr ? 'Kayıt ve Güvenlik Mimarisi' : 'Registration & Security Architecture'}>
-        <div className="showcase-badge">
-          <span className="pulse-dot" aria-hidden="true" />
-          <span>{isTr ? 'KRİPTOGRAFİK HESAP KAYDI' : 'CRYPTOGRAPHIC ACCOUNT ENROLLMENT'}</span>
-        </div>
-        <h2 className="showcase-title">
-          {isTr
-            ? 'Tek Adımda Güvenli Hesap ve Dijital Envanter Erişimi'
-            : 'Single-Step Passkey Enrollment & Inventory Access'}
-        </h2>
-        <p className="showcase-desc">
-          {isTr
-            ? 'Hesap oluşturma işlemi, WebAuthn kayıt seremonisi tamamlandığında atomik olarak gerçekleşir. İptal edilen istemler yarım kalmış hesap bırakmaz.'
-            : 'Account creation commits atomically only after your WebAuthn registration ceremony succeeds. Cancelled prompts never leave partial accounts behind.'}
-        </p>
-
-        <div className="feature-grid">
-          <div className="feature-card">
-            <div className="feature-icon" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-              </svg>
-            </div>
-            <div>
-              <h3>{isTr ? 'Keşfedilebilir Kimlik Bilgisi (Discoverable Passkey)' : 'Discoverable Resident Credential'}</h3>
-              <p>
-                {isTr
-                  ? 'Oluşturulan anahtar cihazınızda veya parola yöneticinizde saklanır; sonraki girişlerde kullanıcı adı yazmanız gerekmez.'
-                  : 'Your credential is stored as a discoverable passkey, allowing username-free sign-in on future visits.'}
-              </p>
-            </div>
-          </div>
-
-          <div className="feature-card">
-            <div className="feature-icon" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                <path d="M20 6 9 17l-5-5" />
-              </svg>
-            </div>
-            <div>
-              <h3>{isTr ? 'İzole Sipariş Geçmişi ve Tekil Teslimat' : 'Isolated Order Ledger & Unique Delivery'}</h3>
-              <p>
-                {isTr
-                  ? 'Her kullanıcı yalnızca kendi sipariş geçmişini ve kendisine tahsis edilmiş benzersiz dijital bağlantıları görüntüler.'
-                  : 'Every account views strictly its own order history and uniquely assigned digital product links.'}
-              </p>
-            </div>
-          </div>
-
-          <div className="feature-card">
-            <div className="feature-icon" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                <circle cx="12" cy="12" r="10" />
-                <path d="M12 8v4l3 3" />
-              </svg>
-            </div>
-            <div>
-              <h3>{isTr ? 'Gerçek Zamanlı Simülasyon Kontrolleri' : 'Real-Time Simulation Controls'}</h3>
-              <p>
-                {isTr
-                  ? 'Kayıt olduktan sonra tedarik duraklatma, hata enjeksiyonu ve hedef stok değişimlerini canlı olarak test edebilirsiniz.'
-                  : 'Once signed in, test supply pausing, provider failure injection, and dynamic stock target adjustments live.'}
-              </p>
-            </div>
-          </div>
-        </div>
-      </aside>
-
+    <div className="enrollment-layout">
       <section className="panel auth-panel" aria-labelledby="signup-title">
-        <p className="eyebrow">
-          <span className="small-dot" />
-          {isTr ? 'YENİ HESAP OLUŞTUR · MAKE YOURSELF AT HOME' : 'ACCOUNT REGISTRATION · MAKE YOURSELF AT HOME'}
-        </p>
-        <h1 id="signup-title">
-          {isTr ? (
-            <>Hesabınızı oluşturun.<br /><span className="muted-heading">Sadece bir Passkey uzağınızda.</span></>
-          ) : (
-            <>Your account.<br /><span className="muted-heading">Just a passkey away.</span></>
-          )}
-        </h1>
-        <p className="intro">
-          {isTr
-            ? 'Benzersiz bir kullanıcı adı belirleyin ve cihazınızla veya güvenlik anahtarınızla bir Passkey kaydedin. Hatırlamanız gereken bir parola yoktur.'
-            : 'Choose a username, then save a passkey with your device or security key. No password to remember.'}
-        </p>
+        <h1 id="signup-title">{isTr ? 'Personel davetini kullan' : 'Accept staff invitation'}</h1>
+        <p className="intro">{isTr ? 'Yöneticinizin verdiği kullanıcı adını ve davet kodunu girerek geçiş anahtarınızı kaydedin.' : 'Enter the username and invitation from your administrator, then register your passkey.'}</p>
 
         <form onSubmit={submit} aria-busy={busy}>
           <label htmlFor="username">
@@ -160,6 +78,10 @@ export default function SignUp({ onAuthenticated }: { onAuthenticated: (user: Us
               </div>
             )}
           </div>
+
+          <label htmlFor="invitation">{isTr ? 'Davet kodu' : 'Invitation code'}</label>
+          <input id="invitation" type="password" autoComplete="off" required maxLength={100}
+            value={invitation} onChange={event => setInvitation(event.target.value)} disabled={busy} />
 
           {!supported && (
             <p className="error" role="alert">

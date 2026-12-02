@@ -32,6 +32,14 @@ class UserManager(BaseUserManager):
 
 
 class User(AbstractBaseUser):
+    class Role(models.TextChoices):
+        VIEWER = "viewer", "Viewer"
+        OPERATOR = "operator", "Operator"
+        ADMIN = "administrator", "Administrator"
+
+    role = models.CharField(max_length=16, choices=Role.choices, default=Role.VIEWER)
+    enrollment_digest = models.CharField(max_length=64, blank=True)
+    enrollment_expires = models.DateTimeField(null=True, blank=True)
     username = models.CharField(max_length=30, unique=True, validators=[username_validator])
     webauthn_user_handle = models.BinaryField(max_length=32, unique=True, default=random_user_handle)
     is_active = models.BooleanField(default=True)
@@ -67,6 +75,7 @@ class Ceremony(models.Model):
         SIGNIN = "signin"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    enrollment_digest = models.CharField(max_length=64, blank=True)
     session_digest = models.CharField(max_length=64)
     operation = models.CharField(max_length=10, choices=Operation.choices)
     challenge = models.BinaryField()
@@ -134,16 +143,24 @@ class AcquisitionJob(models.Model):
 
 
 class InventoryItem(models.Model):
+    class State(models.TextChoices):
+        AVAILABLE = "available", "Available"
+        ASSIGNED = "assigned", "Assigned"
+        INVALIDATED = "invalidated", "Invalidated"
+
+    state = models.CharField(max_length=12, choices=State.choices, default=State.AVAILABLE)
+    ciphertext = models.BinaryField()
+    fingerprint = models.CharField(max_length=64, unique=True)
     product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="items")
-    acquisition = models.OneToOneField(AcquisitionJob, on_delete=models.PROTECT, related_name="item")
+    acquisition = models.OneToOneField(AcquisitionJob, on_delete=models.PROTECT, related_name="item", null=True, blank=True)
     provider_key = models.CharField(max_length=50)
-    provider_reference = models.CharField(max_length=200)
-    url = models.URLField(max_length=2000)
+    provider_reference = models.CharField(max_length=200, null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["provider_key", "provider_reference"], name="unique_provider_item")
+            models.UniqueConstraint(fields=["provider_key", "provider_reference"], name="unique_provider_item"),
+            models.CheckConstraint(condition=models.Q(state__in=["available", "assigned", "invalidated"]), name="valid_item_state"),
         ]
 
 

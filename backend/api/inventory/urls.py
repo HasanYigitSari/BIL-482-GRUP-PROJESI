@@ -1,10 +1,15 @@
 from django.urls import path
 
-from .views import DemoInventoryView, OrdersView, ProductsView
+from . import views
 
 
 urlpatterns = [
-    path("products/", ProductsView.as_view()),
-    path("orders/", OrdersView.as_view()),
-    path("demo/inventory/", DemoInventoryView.as_view()),
+    path("products/", views.ProductsView.as_view()),
+    path("products/<int:pk>/", views.ProductDetailView.as_view()),
+    path("products/<int:pk>/items/", views.ItemsView.as_view()),
+    path("products/<int:pk>/import/", views.ImportView.as_view()),
+    path("products/<int:pk>/items/<int:item_id>/invalidate/", views.InvalidateView.as_view()),
+    path("orders/<int:pk>/link/", views.OrderLinkView.as_view()),
+    path("orders/", views.OrdersView.as_view()),
+    path("demo/inventory/", views.DemoInventoryView.as_view()),
 ]

@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from api.models import AcquisitionJob, Order, Product
+from api.models import AcquisitionJob, InventoryItem, Order, Product
 from .services import ERROR_MESSAGES
 
 
@@ -8,9 +8,11 @@ class ProductSerializer(serializers.ModelSerializer):
     available_count = serializers.IntegerField(read_only=True)
     assigned_count = serializers.IntegerField(read_only=True)
 
+    invalidated_count = serializers.IntegerField(read_only=True)
+
     class Meta:
         model = Product
-        fields = ["id", "code", "name", "available_count", "assigned_count"]
+        fields = ["id", "code", "name", "available_count", "assigned_count", "invalidated_count"]
 
 
 class PlaceOrderSerializer(serializers.Serializer):
@@ -20,14 +22,10 @@ class PlaceOrderSerializer(serializers.Serializer):
 
 class OrderSerializer(serializers.ModelSerializer):
     product_name = serializers.CharField(source="product.name", read_only=True)
-    url = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
-        fields = ["id", "product_id", "product_name", "status", "url", "created_at", "fulfilled_at"]
-
-    def get_url(self, order):
-        return order.item.url if order.status == Order.Status.FULFILLED and order.item_id else None
+        fields = ["id", "product_id", "product_name", "status", "created_at", "fulfilled_at"]
 
 
 class AcquisitionSerializer(serializers.ModelSerializer):
@@ -52,3 +50,19 @@ class DemoActionSerializer(serializers.Serializer):
         if attrs["action"] != "set_target" and "target_stock" in attrs:
             raise serializers.ValidationError("Target stock is only accepted by set_target.")
         return attrs
+
+class ProductEditSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Product
+        fields = ["code", "name"]
+
+
+class ItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = InventoryItem
+        fields = ["id", "product_id", "state", "created_at"]
+
+
+class ImportSerializer(serializers.Serializer):
+    # Validate individual codes in the service so one bad row does not reject its neighbors.
+    codes = serializers.ListField(allow_empty=False, max_length=100)

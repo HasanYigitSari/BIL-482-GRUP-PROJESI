@@ -43,10 +43,12 @@ function AppShell() {
     const focus = () => { void refresh(); };
     const expired = () => acceptUser(null);
     window.addEventListener('focus', focus);
+    window.addEventListener('role-changed', focus);
     window.addEventListener('session-expired', expired);
     return () => {
       requestVersion.current += 1;
       window.removeEventListener('focus', focus);
+      window.removeEventListener('role-changed', focus);
       window.removeEventListener('session-expired', expired);
     };
   }, [refresh, acceptUser]);

@@ -170,7 +170,7 @@ export default function SignIn({ onAuthenticated }: { onAuthenticated: (user: Us
 
         <div className="panel-bottom">
           {isTr ? 'Henüz bir hesabınız yok mu?' : 'New here?'}{' '}
-          <Link to="/signup">{isTr ? 'Yeni Hesap Oluştur (Create an account)' : 'Create an account'}</Link>
+          <Link to="/signup">{isTr ? 'Personel davetini kullan' : 'Accept staff invitation'}</Link>
         </div>
       </section>
     </div>

@@ -1586,3 +1586,28 @@ input:disabled {
     transition: none !important;
   }
 }
+
+.enrollment-layout { width: min(100%, 36rem); margin: 2rem auto; }
+.staff-panel { display: grid; gap: 1rem; padding: clamp(1rem, 3vw, 2rem); min-width: 0; overflow-x: auto; }
+.staff-panel h2, .staff-panel h3, .stock-counts { margin: 0; }
+.staff-panel label { display: grid; gap: .4rem; }
+.staff-panel form, .staff-panel fieldset, .invitation-result { display: grid; gap: .75rem; }
+.staff-panel fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.staff-panel select, .staff-panel textarea {
+  font: inherit; color: var(--text-primary); background: var(--bg-input);
+  border: 1px solid var(--border-highlight); border-radius: .5rem; padding: .6rem;
+  width: 100%; min-width: 0;
+}
+.staff-panel textarea { resize: vertical; }
+.staff-panel small, .stock-counts dt { color: var(--muted); }
+.staff-panel button { justify-self: start; }
+.staff-panel table { width: 100%; border-collapse: collapse; text-align: left; }
+.staff-panel td, .staff-panel th { padding: .5rem .4rem; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.staff-panel th { font-size: .85rem; color: var(--muted); }
+.staff-panel td .text-button { display: block; }
+.stock-counts { display: flex; gap: 1rem 3rem; flex-wrap: wrap; }
+.stock-counts dd { margin: .25rem 0; font-size: 1.5rem; font-weight: 650; }
+.staff-panel summary, .legacy-demo > summary { cursor: pointer; padding: .7rem 0; font-weight: 600; }
+@media (min-width: 700px) {
+  .staff-panel .staff-fields { grid-template-columns: 2fr 1fr auto; align-items: end; }
+}

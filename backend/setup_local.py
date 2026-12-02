@@ -19,10 +19,11 @@ def prepare_database():
     backend = Path(__file__).resolve().parent
     local = backend.parent / ".local"
     config = dotenv_values(backend / ".env")
-    with psycopg.connect(
-        dbname="postgres", user=config["DB_USER"], password=config["DB_PASSWORD"],
-        host=str(local / "run"), port=5433, autocommit=True, connect_timeout=5,
-    ) as connection:
+    connection_options = {
+        "user": config["DB_USER"], "password": config["DB_PASSWORD"], "host": str(local / "run"),
+        "port": 5433, "autocommit": True, "connect_timeout": 5,
+    }
+    with psycopg.connect(dbname="postgres", **connection_options) as connection:
         actual = Path(connection.execute("SHOW data_directory").fetchone()[0]).resolve()
         if actual != (local / "postgres").resolve():
             raise RuntimeError("Connected to a different PostgreSQL cluster; no database changes were made.")
@@ -30,6 +31,18 @@ def prepare_database():
         if not connection.execute("SELECT 1 FROM pg_database WHERE datname = %s", [name]).fetchone():
             connection.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
             print("Created the local application database.")
+    # Upgrade a PA2 environment once, before the first encrypted row exists.
+    if not config.get("INVENTORY_MASTER_KEY"):
+        with psycopg.connect(dbname=name, **connection_options) as connection:
+            if connection.execute("SELECT to_regclass('api_inventoryitem') IS NOT NULL").fetchone()[0]:
+                has_ciphertext = connection.execute(
+                    "SELECT EXISTS (SELECT FROM information_schema.columns WHERE table_schema = current_schema() "
+                    "AND table_name = 'api_inventoryitem' AND column_name = 'ciphertext')"
+                ).fetchone()[0]
+                if has_ciphertext:
+                    sys.exit("Restore the original INVENTORY_MASTER_KEY for this database before starting.")
+        with (backend / ".env").open("a") as handle:
+            handle.write("\nINVENTORY_MASTER_KEY=" + secrets.token_urlsafe(48) + "\n")
 
 
 def main():
@@ -49,6 +62,7 @@ def main():
         content = (backend / ".env.example").read_text()
         content = content.replace("replace-with-a-random-secret-of-at-least-50-characters", secret)
         content = content.replace("replace-with-a-random-local-database-password", password)
+        content = content.replace("replace-with-a-random-inventory-master-key", secrets.token_urlsafe(48))
         descriptor = os.open(env_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(descriptor, "w") as handle:
             handle.write(content)
