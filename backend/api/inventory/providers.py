@@ -5,6 +5,8 @@ from uuid import UUID
 import time
 from urllib.parse import urlsplit
 
+from .protection import normalize_code
+
 
 class TemporaryProviderError(Exception):
     pass
@@ -45,10 +47,11 @@ def acquire(provider_key, product_reference, request_id, *, fail=False):
     if not isinstance(result, ProviderItem) or not isinstance(result.reference, str) or not isinstance(result.url, str):
         raise PermanentProviderError()
     try:
-        parsed = urlsplit(result.url)
+        code = normalize_code(result.url)
+        parsed = urlsplit(code)
         valid = parsed.scheme == "https" and parsed.hostname and not parsed.username and not parsed.password
     except ValueError:
         valid = False
     if not valid or not result.reference.strip() or len(result.reference) > 200 or len(result.url) > 2000:
         raise PermanentProviderError()
-    return result
+    return ProviderItem(reference=result.reference, url=code)

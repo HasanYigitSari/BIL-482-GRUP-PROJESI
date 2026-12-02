@@ -8,7 +8,7 @@ The [PA2 Software Design Document](../4_Software%20Design%20Document.md) is the 
 
 ## Current scope
 
-Inventory Manager is a local passkey account application with a single mock digital product. Signed-in users order stored links; a background worker fulfills pending orders and replenishes a small stock buffer. Recovery, additional-passkey enrollment, credential revocation, real providers/payments, deployment, chat, and native mobile support are not implemented.
+Administrators activate staff access and maintain products. Viewers inspect stock and Operators import or invalidate digital codes. The PA2 demo uses the same item State behavior for fulfilled orders. The worker replenishes toward a fixed target. [PA3 design and traceability](../5_Software%20Design%20Document.md)
 
 ## System map
 

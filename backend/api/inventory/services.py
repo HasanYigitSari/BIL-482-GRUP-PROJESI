@@ -2,10 +2,14 @@ import logging
 from datetime import timedelta
 
 from django.db import transaction
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import APIException, NotFound
 
 from api.models import AcquisitionJob, InventoryItem, MockProviderControl, Order, Product, User
+
+from .lifecycle import STATES
+from .protection import normalize_code, protect
 
 
 logger = logging.getLogger("api.inventory")
@@ -24,7 +28,7 @@ class InventoryError(APIException):
 
 
 def available_items(product):
-    return InventoryItem.objects.filter(product=product, order__isnull=True).order_by("created_at", "id")
+    return InventoryItem.objects.filter(product=product, state=InventoryItem.State.AVAILABLE).order_by("created_at", "id")
 
 
 def fulfill_waiting(product):
@@ -33,9 +37,10 @@ def fulfill_waiting(product):
         order = Order.objects.filter(product=product, status=Order.Status.PENDING).order_by("created_at", "id").first()
         if order is None:
             return
-        item = available_items(product).first()
+        item = available_items(product).filter(acquisition__isnull=False).first()
         if item is None:
             return
+        STATES[item.state].assign(item)
         order.item = item
         order.status = Order.Status.FULFILLED
         order.fulfilled_at = timezone.now()
@@ -124,7 +129,7 @@ def complete_acquisition(job_id, result):
     # Item storage, assignment, completion and the next intent commit together.
     InventoryItem.objects.create(
         product=product, acquisition=job, provider_key=job.provider_key,
-        provider_reference=result.reference, url=result.url,
+        provider_reference=result.reference, **protect(result.url),
     )
     job.state = AcquisitionJob.State.SUCCEEDED
     job.error_code = ""
@@ -177,3 +182,32 @@ def update_demo(product_id, action, target_stock=None):
     fulfill_waiting(product)
     ensure_acquisition(product)
     logger.info("demo_control_changed product_id=%s action=%s", product.pk, action)
+
+
+def import_codes(product, codes):
+    outcomes = []
+    for row, value in enumerate(codes, start=1):
+        try:
+            code = normalize_code(value)
+        except ValueError:
+            outcomes.append({"row": row, "status": "invalid"})
+            continue
+        protected = protect(code)
+        # Each insert commits separately. A concurrent import on any product shares the unique index.
+        _, created = InventoryItem.objects.get_or_create(
+            fingerprint=protected["fingerprint"],
+            defaults={"ciphertext": protected["ciphertext"], "product": product, "provider_key": "manual"},
+        )
+        outcomes.append({"row": row, "status": "accepted" if created else "duplicate"})
+    return outcomes
+
+
+@transaction.atomic
+def invalidate_item(product_id, item_id):
+    product = get_object_or_404(Product.objects.select_for_update(), pk=product_id)
+    try:
+        item = InventoryItem.objects.get(pk=item_id, product=product)
+    except InventoryItem.DoesNotExist as exc:
+        raise NotFound("Item not found.") from exc
+    STATES[item.state].invalidate(item)
+    return item

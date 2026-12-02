@@ -1,9 +1,10 @@
+import type { Role } from './auth';
 import { api, ApiError } from './api';
 
-export type Product = { id: number; code: string; name: string; available_count: number; assigned_count: number };
+export type Product = { id: number; code: string; name: string; available_count: number; assigned_count: number; invalidated_count: number };
 export type Order = {
   id: number; product_id: number; product_name: string; status: 'pending' | 'fulfilled';
-  url: string | null; created_at: string; fulfilled_at: string | null;
+  created_at: string; fulfilled_at: string | null;
 };
 export type OrderPage = { count: number; next: string | null; previous: string | null; results: Order[] };
 export type Acquisition = {
@@ -18,7 +19,7 @@ export type DemoState = { paused: boolean; fail_next: boolean; products: DemoPro
 export type DemoAction = 'pause' | 'resume' | 'fail_next' | 'set_target' | 'retry';
 export type Submission = { product_id: number; request_id: string };
 
-export const getProducts = (signal?: AbortSignal) => api<{ products: Product[] }>('products/', undefined, signal);
+export const getProducts = (signal?: AbortSignal) => api<{ products: Product[]; role: Role }>('products/', undefined, signal);
 export const getOrders = (page: number, signal?: AbortSignal) => api<OrderPage>(`orders/?page=${page}`, undefined, signal);
 export const placeOrder = (submission: Submission) => api<{ order: Order }>('orders/', submission);
 

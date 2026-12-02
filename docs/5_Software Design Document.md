@@ -1,0 +1,194 @@
+# Software Design Document
+
+**Project** · DAFS — Demand-Adaptive Inventory and Instant Order Fulfillment System
+**Assignment** · PA3, due 5 December 2026
+**Version** · PA3 draft 0.3, 2 December 2026
+**Implementation baseline** · Task 1 on `omer`, built from `8a2dab2`
+
+PA3 extends the PA2 supplier replenishment design (UC-04) to staff inventory management (UC-01), customer assignment (UC-02), and policy configuration (UC-03). The current implementation is a passkey-authenticated inventory prototype. Task 1 delivers UC-01 and staff permissions. Customer assignment and per-product strategies remain open.
+
+The 8 November PA2 submission supplies the UC-04 architecture, component, ER, data-flow and provider diagrams, the dashboard screenshot and the previous contribution record. PA3 retains the PA2 section and issue numbers. [UC-04 diagram sources](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/tree/27210b01532d573d11647fa2507ce377cc6dcdca/docs/_assets)
+
+## Document contributors
+
+| Team member | Student number | PA3 contribution and evidence |
+| --- | --- | --- |
+| Ömer Kılınç | 261111011 | Task 1 implementation and design, prepared with Codex. See Appendix A. |
+| Deren Berk | 221101068 | Pending |
+| Hasan Yiğit Sarı | 231101050 | Pending |
+
+## Table of contents
+
+1. [System overview](#1-system-overview)
+2. [System context](#2-system-context)
+3. [Key features and functionality](#3-key-features-and-functionality)
+4. [Assumptions and dependencies](#4-assumptions-and-dependencies)
+5. [Architectural design](#5-architectural-design)
+6. [Component design](#6-component-design)
+7. [Data design](#7-data-design)
+8. [Design patterns](#8-design-patterns)
+9. [Implementation notes](#9-implementation-notes)
+10. [User interface design](#10-user-interface-design)
+11. [External interfaces](#11-external-interfaces)
+12. [Performance considerations](#12-performance-considerations)
+13. [Error handling and logging](#13-error-handling-and-logging)
+14. [Design for testability](#14-design-for-testability)
+15. [Deployment and installation design](#15-deployment-and-installation-design)
+16. [Change log](#16-change-log)
+17. [Open issues](#17-open-issues)
+
+- [Appendix A — Task matrices](#appendix-a--task-matrices)
+- [Appendix B — Requirements and test traceability](#appendix-b--requirements-and-test-traceability)
+
+## 1. System overview
+
+DAFS stores unique digital items for one organization. PA1 defines fulfillment as a staff member assigning an available item to a customer and retrieving its code. In the PA2 prototype, a signed-in user orders a mock link for their own account. The worker replenishes one product and fills waiting orders. [Inventory architecture](architecture/inventory.md)
+
+## 2. System context
+
+The PA3 actors are the Viewer, Operator and Administrator. A Viewer inspects stock. An Operator imports, invalidates and assigns items and retrieves assigned codes. An Administrator also maintains product types, staff access and policy settings. A customer is a recipient recorded by staff. Supplier simulators interact with the internal worker. [Requirements, §§5–6](3_Software%20Requirements%20Specification%20Document.md)
+
+| Implemented action | Viewer | Operator | Administrator |
+| --- | --- | --- | --- |
+| Read product counts and item metadata | Yes | Yes | Yes |
+| Import codes, invalidate available items, use own PA2 demo orders | — | Yes | Yes |
+| Create or disable staff accounts, activate access and change roles, maintain product types, operate supply simulation | — | — | Yes |
+
+## 3. Key features and functionality
+
+| Use case | Required staff workflow | Current implementation |
+| --- | --- | --- |
+| UC-01 · Manage digital inventory items | Import a batch, inspect per-entry results and available stock, and invalidate an available item. | Operators import protected codes, receive row outcomes and invalidate available items. All staff can see status counts and item metadata. |
+| UC-02 · Assign an item to a customer | Select a customer and product, assign one item, inspect history and retrieve the code after an access check. | Orders already have a request ID and a unique item link. Staff-to-customer assignment and immediate empty-stock rejection are pending. |
+| UC-03 · Configure replenishment policy | Select a per-product strategy and stock limits. The next worker evaluation uses the accepted settings. | A local demo control changes a fixed stock target. Administrators can change the local target. Interchangeable policies are pending. |
+
+## 4. Assumptions and dependencies
+
+The design builds on React, TypeScript, Django REST Framework, PostgreSQL and the existing Python worker. Passkeys and sessions provide authentication. The API checks the active staff role on every protected operation. Demonstrations use synthetic item codes and local supplier simulators. [Authentication](architecture/authentication.md) · [Local runtime](architecture/local-runtime.md)
+
+## 5. Architectural design
+
+The browser calls Django through the Vite proxy. Django handles requests and stores records in PostgreSQL. The worker shares the inventory services and calls the provider outside allocation transactions. Task 1 keeps lifecycle transitions in the inventory service and retains the PA2 separation of procurement from the locking transaction. This lets an import and an assignment enforce the same item rules and lets the worker change policy independently of a supplier. [Implemented system diagram](architecture/README.md#system-map)
+
+![PA2 deployment showing Vite, Django, PostgreSQL and the worker](_assets/uc04-system-architecture.png)
+
+The worker retains a PostgreSQL advisory lock, claims a durable job, releases the transaction and calls the supplier. The item, job completion and any pending demo assignment commit together. This preserves the PA2 recovery behavior.
+
+## 6. Component design
+
+| PA1 component | PA3 design responsibility | Existing entry point |
+| --- | --- | --- |
+| CMP-01 and CMP-02 · Dashboard and API | Present role-appropriate actions and enforce permissions on direct API requests. | [Inventory dashboard](../frontend/src/components/Inventory.tsx) and [inventory views](../backend/api/inventory/views.py) |
+| CMP-03 and CMP-04 · Inventory, customer and assignment services | Validate imports, enforce item transitions and record one customer assignment per item. | [Allocation services](../backend/api/inventory/services.py) |
+| CMP-05, CMP-06 and CMP-07 · Policy, worker and suppliers | Select the saved policy, execute its decision, and translate supplier-specific responses. | [Worker](../backend/api/inventory/worker.py) and [provider interface](../backend/api/inventory/providers.py) |
+| CMP-08 · Persistence | Preserve inventory, assignment history, request identity, policy settings and procurement records. | [Django models](../backend/api/models.py) |
+
+## 7. Data design
+
+The PA2 diagram below identifies the original product, acquisition, item and order references. In the current schema the acquisition is optional. Staff imports carry no supplier reference. A unique keyed fingerprint covers every retained row, allowing randomized Fernet ciphertext and duplicate detection across products and states.
+
+![Original PA2 data model](_assets/uc04-data-model.png)
+
+Migrations 0003 and 0004 encrypt each existing URL, derive the item state from its original order link, enforce unique fingerprints and remove the plaintext column. The original product, acquisition, item, account and order IDs and timestamps survive. Pending orders keep their place. Existing credentials remain bound to their owners, who start as Viewers. Administrators can promote an existing staff member before they resume legacy order activity.
+
+The assignment record must link the item, customer and staff member with the assignment time. A customer has an ID, timestamps and optional email. Assignment and the transition to Assigned must commit together. A policy change must preserve existing items and history. Extend the PA2 ER and flow diagrams with these records after the schema is agreed. [Current models](../backend/api/models.py) · [PA1 item-state diagram](_assets/item-state-diagram.png)
+
+## 8. Design patterns
+
+| Pattern and use case | Participants and intended behavior |
+| --- | --- |
+| State · UC-01 and UC-02 | The inventory service delegates operations to the current item state. Available permits assignment or invalidation. Assigned and Invalidated reject further assignment and restoration. An Operator import and the supplier import must yield the same initial state. |
+| Strategy · UC-03 and UC-04 | The policy service selects a fixed-target or demand-adaptive policy. Given stock, demand and validated limits, the selected policy returns a replenishment decision. The worker executes it and records the outcome. |
+| Adapter · UC-04 carryover | The existing provider protocol and mock establish a common result shape. Two different simulator contracts and their request, response and error translations remain to be demonstrated. |
+
+`Available.assign` and `Available.invalidate` perform the permitted transitions. `Assigned` and `Invalidated` inherit the rejection behavior from `ItemState`. Both the staff API and the legacy allocator dispatch through `STATES` under the product lock. The same transition rules protect stock counts and order history. [State implementation](../backend/api/inventory/lifecycle.py)
+
+```mermaid
+stateDiagram-v2
+    [*] --> Available : accepted import or supplier delivery
+    Available --> Assigned : fulfill under product lock
+    Available --> Invalidated : invalidate under product lock
+```
+
+*Task 1 item lifecycle. Both terminal states retain the encrypted record and its duplicate index.*
+
+## 9. Implementation notes
+
+The existing `place_order` serializes retries and locks the product during allocation. Reuse those guarantees for customer assignment. The PA1 contract requires an identical staff request to return its original assignment and a conflicting customer or product to be rejected. With no available item, return an out-of-stock result without creating a pending order. [Order and allocation services](../backend/api/inventory/services.py)
+
+## 10. User interface design
+
+The stock dashboard shows all product types, three state counts and paginated metadata. Operator controls add a multiline import and invalidation. Administrators also maintain product types and staff activation. Legacy orders and the supply simulation remain in the PA2 section. The target staff screens cover stock by state, batch import results, customer lookup, assignment history, explicit code retrieval and Administrator-only policy settings. Add screenshots of the implemented workflows alongside the PA2 dashboard figure. [Dashboard](../frontend/src/components/Inventory.tsx)
+
+## 11. External interfaces
+
+Under `/api/v1/`, an Operator posts `{codes: [...]}` to `products/<id>/import/`. A mixed batch returns three numbered results with the statuses accepted, duplicate and invalid. `GET products/<id>/items/` lists metadata. `POST products/<id>/items/<item>/invalidate/` returns the updated item or 409 for a terminal state. A Viewer receives 403 on either write. Staff enrollment and role updates live under `auth/staff/`. [HTTP contracts](architecture/inventory.md#http-contract)
+
+## 12. Performance considerations
+
+NFR-P01 targets inventory-read p95 below 50 ms and in-stock assignment p99 below 150 ms at 50 requests per second with 1,000 items. AT-14 will measure these values. AT-18 checks that stock reads and an in-stock assignment finish while a supplier response is delayed. Results are pending.
+
+## 13. Error handling and logging
+
+A batch import should identify rejected entries while retaining accepted items. A failed assignment must leave stock and history consistent. An invalid policy update must preserve the prior configuration. Record identifiers and sanitized outcomes when investigating these flows. Exclude raw codes from evidence and logs. The existing worker distinguishes retryable supplier errors from blocked jobs. [Inventory recovery](architecture/inventory.md#worker-and-recovery)
+
+## 14. Design for testability
+
+Use synthetic codes, known starting stock, distinct staff roles and controlled supplier responses. For AT-03, pause replenishment, start with ten items and issue twenty simultaneous requests. For AT-16, save a valid policy, attempt an invalid update and inspect the next evaluation. Record the environment, executor, execution time, expected and actual results, status, logs and notes in the Excel test report. Appendix B records Task 1 results. Integrated PA3 execution remains scheduled for Task 4.
+
+## 15. Deployment and installation design
+
+The current local demo uses `make start` and `make stop`. The worker shares the project PostgreSQL cluster on port 5433 with Django. Before submission, verify the reviewer walkthrough against the demo commit and record the environment used for the test report. [Project setup](../README.md) · [Runtime guide](architecture/local-runtime.md)
+
+## 16. Change log
+
+| Version | Date | Change | Review |
+| --- | --- | --- | --- |
+| PA3 0.1 | 18 November 2026 | Extended the PA2 outline to UC-01–03 and recorded the implementation baseline, proposed pattern participants and acceptance-test mappings. | Pending |
+| PA3 0.2 | 2 December 2026 | Implemented FR-01–06, retained PA2 history, and recorded Task 1 verification. | Local verification |
+| PA3 0.3 | 2 December 2026 | Changed enrollment to username and passkey. Staff activation grants access after registration. | Local verification |
+
+## 17. Open issues
+
+| PA2 issue | PA3 decision or evidence needed |
+| --- | --- |
+| SDD-01 | Reconcile FR-13 and SRS §10.4 on whether out-of-stock attempts count as demand. Agree the demand window, thresholds and stock limits before implementing and testing the adaptive strategy. |
+| SDD-02 | Demonstrate both supplier adapters with failure and replay. |
+| SDD-03 | Confirmed encryption, retained duplicates and replay on the current supplier. Repeat integration checks with both Task 3 adapters. |
+| SDD-04 | Task 1 retains Django/DRF for its established session, ORM and transaction boundaries. Staff roles are implemented. Customer and empty-stock behavior remain for Task 2. |
+| SDD-05 | Record AT-14 and AT-18 results on the demo commit. |
+| SDD-06 | Link each implemented pattern to its source symbols, rationale and executed acceptance checks. |
+
+## Appendix A — Task matrices
+
+Ömer Kılınç (with Codex) updated the staff role matrix, UC-01 workflows and API, migration design, item-state figure and Task 1 evidence. The PA2 architecture and data diagrams retain their original team attribution in the PA2 submission.
+
+| PA3 document task | Sections | Actual contributor and evidence |
+| --- | --- | --- |
+| Describe the implemented workflows, diagrams and interfaces | §§1–11 | Ömer, Task 1. UC-02 and UC-03 pending. |
+| Record measured results, deployment and open issues | §§12–17 | Ömer, Task 1 scope. Integrated checks pending. |
+| Reconcile workload and requirement-to-test mappings | Appendices A–B | Ömer, Task 1 scope. |
+
+Record document-specific contributions here. The [PA3 task matrix](TASK_MATRIX.md) records assignment-wide contributions.
+
+## Appendix B — Requirements and test traceability
+
+Task 1 acceptance evidence is recorded in the PA3 submission workbook **PA3 Acceptance Results.xlsx**, sheet **Task 1**. The tested commit is recorded per row.
+
+| Requirement | Implemented symbol | Check and observation |
+| --- | --- | --- |
+| FR-01–02 | `StaffView`, `StaffDetailView`, `OperatorAccess`, `AdministratorAccess` | AT-05. Viewer stock 200 and import 403. Operator imported successfully and administration returned 403. Chrome verified role changes and disabled access. |
+| FR-03–05 | `save_product`, `import_codes`, `protect`, `ProductsView` | AT-01. Three rows yielded accepted, duplicate and invalid. Available stock rose from 0 to 1. Ciphertext round trip and metadata-only responses verified. |
+| FR-06 | `invalidate_item`, `Available.invalidate` | AT-12. Available stock fell from 1 to 0. The invalidated row remained. Repeat invalidation and invalidation of an assigned item returned 409. |
+| FR-04, FR-15 | `InventoryItem.fingerprint`, `complete_acquisition` | AT-13, Task 1 scope. Reimport against all three states added no item. Replaying one completed supplier job retained a single item. |
+
+
+| Use case | Requirement | PA2 implementation to build on | PA1 acceptance checks | PA3 evidence |
+| --- | --- | --- | --- | --- |
+| UC-01 · State | FR-03–06 | `InventoryItem`, `available_items`, `complete_acquisition` | AT-01, AT-04, AT-10, AT-12, AT-13, AT-19 | Task 1 evidence above. Integrated checks pending. |
+| UC-02 · State | FR-07–11 | `Order`, `place_order`, `fulfill_waiting` | AT-02, AT-03, AT-04, AT-05, AT-08, AT-10, AT-11, AT-19 | Pending |
+| UC-03 · Strategy | FR-12, FR-13, FR-16 | `Product.target_stock`, `needs_supply`, `claim_next` | AT-05, AT-06, AT-16 | Pending |
+| UC-04 integration · Adapter and Strategy | FR-04, FR-13–16 | `Provider`, `MockProvider`, `AcquisitionJob` | AT-01, AT-06, AT-07, AT-09, AT-13, AT-18 | Pending |
+| Staff access and operational checks | FR-01–02, NFR-S01–02, NFR-P01–02, NFR-PT01 | Passkey sessions, PostgreSQL and lifecycle scripts | AT-04, AT-05, AT-14, AT-15, AT-17, AT-18 | Task 1 role checks above. Remaining operational checks pending. |
+
+[PA1 project plan and acceptance tests](2_Project%20Plan%20Document.md) · [Software requirements and traceability](3_Software%20Requirements%20Specification%20Document.md) · [PA2 software design draft](4_Software%20Design%20Document.md)

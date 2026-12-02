@@ -43,10 +43,12 @@ function AppShell() {
     const focus = () => { void refresh(); };
     const expired = () => acceptUser(null);
     window.addEventListener('focus', focus);
+    window.addEventListener('role-changed', focus);
     window.addEventListener('session-expired', expired);
     return () => {
       requestVersion.current += 1;
       window.removeEventListener('focus', focus);
+      window.removeEventListener('role-changed', focus);
       window.removeEventListener('session-expired', expired);
     };
   }, [refresh, acceptUser]);
@@ -149,7 +151,7 @@ function AppShell() {
           </section>
         ) : (
           <Routes>
-            <Route path="/signup" element={user ? <Navigate to="/account" replace /> : <SignUp onAuthenticated={acceptUser} />} />
+            <Route path="/signup" element={user ? <Navigate to="/account" replace /> : <SignUp />} />
             <Route path="/signin" element={user ? <Navigate to="/account" replace /> : <SignIn onAuthenticated={acceptUser} />} />
             <Route path="/account" element={user ? <Account user={user} onSignedOut={() => acceptUser(null)} /> : <Navigate to="/signin" replace />} />
             <Route path="*" element={<Navigate to={user ? '/account' : '/signin'} replace />} />

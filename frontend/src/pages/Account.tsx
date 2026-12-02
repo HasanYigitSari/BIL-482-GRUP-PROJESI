@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { ApiError } from '../lib/api';
 import { errorMessage, signout, type User } from '../lib/auth';
 import { useLocale } from '../lib/i18n';
+import StaffInventory from '../components/StaffInventory';
+import StaffAdmin from '../components/StaffAdmin';
 import Inventory from '../components/Inventory';
 
 export default function Account({ user, onSignedOut }: { user: User; onSignedOut: () => void }) {
@@ -39,11 +41,7 @@ export default function Account({ user, onSignedOut }: { user: User; onSignedOut
               {isTr ? `Merhaba, ${user.username}` : `Hello, ${user.username}`}
               <span className="muted-heading">.</span>
             </h1>
-            <p className="intro account-intro">
-              {isTr
-                ? 'Kurumsal Dijital Envanter ve Sipariş Karşılama Paneline hoş geldiniz. Bu ekrandan anlık dijital ürün siparişi verebilir, FIFO kuyruk durumunu izleyebilir ve otonom tedarik simülasyonunu yönetebilirsiniz.'
-                : 'Welcome to the Digital Inventory & Order Fulfillment Console. Place instant digital product orders, monitor real-time FIFO allocation, and control autonomous supply replenishment.'}
-            </p>
+
           </div>
 
           <div className="account-session-card">
@@ -56,7 +54,7 @@ export default function Account({ user, onSignedOut }: { user: User; onSignedOut
                   {isTr ? `Hesap ID #${user.id} · 24 Saatlik Korumalı Oturum` : `Account ID #${user.id} · 24h Protected Session`}
                 </span>
               </div>
-              <span className="account-badge">Passkey</span>
+              <span className="account-badge">{user.role}</span>
             </div>
 
             <div className="account-session-footer">
@@ -77,7 +75,12 @@ export default function Account({ user, onSignedOut }: { user: User; onSignedOut
         {error && <p className="error" role="alert">{error}</p>}
       </section>
 
-      <Inventory key={user.id} userId={user.id} />
+      <StaffInventory key={`${user.id}-${user.role}`} role={user.role} />
+      {user.role === 'administrator' && <StaffAdmin userId={user.id} />}
+      {user.role !== 'viewer' && <details className="legacy-demo">
+        <summary>{isTr ? 'PA2 demo siparişleri' : 'PA2 demo orders'}</summary>
+        <Inventory key={user.id} userId={user.id} administrator={user.role === 'administrator'} />
+      </details>}
     </div>
   );
 }
