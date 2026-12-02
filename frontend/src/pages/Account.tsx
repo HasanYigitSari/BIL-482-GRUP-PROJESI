@@ -75,7 +75,7 @@ export default function Account({ user, onSignedOut }: { user: User; onSignedOut
         {error && <p className="error" role="alert">{error}</p>}
       </section>
 
-      <StaffInventory key={`${user.id}-${user.role}`} role={user.role} />
+      <StaffInventory key={`${user.id}-${user.role}`} role={user.role} userId={user.id} />
       {user.role === 'administrator' && <StaffAdmin userId={user.id} />}
       {user.role !== 'viewer' && <details className="legacy-demo">
         <summary>{isTr ? 'PA2 demo siparişleri' : 'PA2 demo orders'}</summary>

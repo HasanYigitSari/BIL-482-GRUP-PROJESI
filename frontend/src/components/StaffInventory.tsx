@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import CustomerAssignments from './CustomerAssignments';
 import { api } from '../lib/api';
 import type { Role } from '../lib/auth';
 import { useLocale } from '../lib/i18n';
@@ -8,7 +9,7 @@ type Item = { id: number; state: 'available' | 'assigned' | 'invalidated'; creat
 type ItemPage = { results: Item[]; next: string | null; previous: string | null };
 type Outcome = { row: number; status: 'accepted' | 'duplicate' | 'invalid' };
 
-export default function StaffInventory({ role }: { role: Role }) {
+export default function StaffInventory({ role, userId }: { role: Role; userId: number }) {
   const tr = useLocale().locale === 'tr';
   const [products, setProducts] = useState<Product[]>([]);
   const [selection, setSelection] = useState(0);
@@ -37,7 +38,7 @@ export default function StaffInventory({ role }: { role: Role }) {
     return () => { controller.abort(); clearTimeout(timer); };
   }, [revision, role]);
 
-  return <section className="panel staff-panel">
+  return <><section className="panel staff-panel">
     <h2>{tr ? 'Stok yönetimi' : 'Stock inventory'}</h2>
     {error && <p className="error" role="alert">{error}</p>}
     {selected && <>
@@ -55,7 +56,9 @@ export default function StaffInventory({ role }: { role: Role }) {
     </>}
     {role === 'administrator' && <ProductForm key={selected?.id} selected={selected}
       onSave={id => { setSelection(id); refresh(); }} />}
-  </section>;
+  </section>
+    {role !== 'viewer' && <CustomerAssignments userId={userId} product={selected} refreshStock={refresh} />}
+  </>;
 }
 
 function StockItems({ product, canEdit, refresh }: { product: Product; canEdit: boolean; refresh: () => void }) {
