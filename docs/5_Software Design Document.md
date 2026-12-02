@@ -2,7 +2,7 @@
 
 **Project** · DAFS — Demand-Adaptive Inventory and Instant Order Fulfillment System
 **Assignment** · PA3, due 5 December 2026
-**Version** · PA3 draft 0.2, 2 December 2026
+**Version** · PA3 draft 0.3, 2 December 2026
 **Implementation baseline** · Task 1 on `omer`, built from `8a2dab2`
 
 PA3 extends the PA2 supplier replenishment design (UC-04) to staff inventory management (UC-01), customer assignment (UC-02), and policy configuration (UC-03). The current implementation is a passkey-authenticated inventory prototype. Task 1 delivers UC-01 and staff permissions. Customer assignment and per-product strategies remain open.
@@ -52,7 +52,7 @@ The PA3 actors are the Viewer, Operator and Administrator. A Viewer inspects sto
 | --- | --- | --- | --- |
 | Read product counts and item metadata | Yes | Yes | Yes |
 | Import codes, invalidate available items, use own PA2 demo orders | — | Yes | Yes |
-| Invite, disable or change staff roles, maintain product types, operate supply simulation | — | — | Yes |
+| Create or disable staff accounts, activate access and change roles, maintain product types, operate supply simulation | — | — | Yes |
 
 ## 3. Key features and functionality
 
@@ -118,7 +118,7 @@ The existing `place_order` serializes retries and locks the product during alloc
 
 ## 10. User interface design
 
-The stock dashboard shows all product types, three state counts and paginated metadata. Operator controls add a multiline import and invalidation. Administrators also maintain product types and staff invitations. Legacy orders and the supply simulation remain in the PA2 section. The target staff screens cover stock by state, batch import results, customer lookup, assignment history, explicit code retrieval and Administrator-only policy settings. Add screenshots of the implemented workflows alongside the PA2 dashboard figure. [Dashboard](../frontend/src/components/Inventory.tsx)
+The stock dashboard shows all product types, three state counts and paginated metadata. Operator controls add a multiline import and invalidation. Administrators also maintain product types and staff activation. Legacy orders and the supply simulation remain in the PA2 section. The target staff screens cover stock by state, batch import results, customer lookup, assignment history, explicit code retrieval and Administrator-only policy settings. Add screenshots of the implemented workflows alongside the PA2 dashboard figure. [Dashboard](../frontend/src/components/Inventory.tsx)
 
 ## 11. External interfaces
 
@@ -146,6 +146,7 @@ The current local demo uses `make start` and `make stop`. The worker shares the 
 | --- | --- | --- | --- |
 | PA3 0.1 | 18 November 2026 | Extended the PA2 outline to UC-01–03 and recorded the implementation baseline, proposed pattern participants and acceptance-test mappings. | Pending |
 | PA3 0.2 | 2 December 2026 | Implemented FR-01–06, retained PA2 history, and recorded Task 1 verification. | Local verification |
+| PA3 0.3 | 2 December 2026 | Changed enrollment to username and passkey. Staff activation grants access after registration. | Local verification |
 
 ## 17. Open issues
 
@@ -176,7 +177,7 @@ Task 1 acceptance evidence is recorded in the PA3 submission workbook **PA3 Acce
 
 | Requirement | Implemented symbol | Check and observation |
 | --- | --- | --- |
-| FR-01–02 | `invite_staff`, `StaffDetailView`, `OperatorAccess`, `AdministratorAccess` | AT-05. Viewer stock 200 and import 403. Operator imported successfully and administration returned 403. Chrome verified role changes and disabled access. |
+| FR-01–02 | `StaffView`, `StaffDetailView`, `OperatorAccess`, `AdministratorAccess` | AT-05. Viewer stock 200 and import 403. Operator imported successfully and administration returned 403. Chrome verified role changes and disabled access. |
 | FR-03–05 | `save_product`, `import_codes`, `protect`, `ProductsView` | AT-01. Three rows yielded accepted, duplicate and invalid. Available stock rose from 0 to 1. Ciphertext round trip and metadata-only responses verified. |
 | FR-06 | `invalidate_item`, `Available.invalidate` | AT-12. Available stock fell from 1 to 0. The invalidated row remained. Repeat invalidation and invalidation of an assigned item returned 409. |
 | FR-04, FR-15 | `InventoryItem.fingerprint`, `complete_acquisition` | AT-13, Task 1 scope. Reimport against all three states added no item. Replaying one completed supplier job retained a single item. |

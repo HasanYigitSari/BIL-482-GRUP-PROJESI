@@ -41,10 +41,10 @@ export async function currentUser(): Promise<User | null> {
   }
 }
 
-export async function signup(username: string, invitation: string): Promise<User> {
-  const pending = await api<Ceremony<PublicKeyCredentialCreationOptionsJSON>>('auth/signup/begin/', { username, invitation });
+export async function signup(username: string): Promise<void> {
+  const pending = await api<Ceremony<PublicKeyCredentialCreationOptionsJSON>>('auth/signup/begin/', { username });
   const credential = await startRegistration({ optionsJSON: pending.options });
-  return (await api<AccountResponse>('auth/signup/complete/', { ceremony_id: pending.ceremony_id, credential })).user;
+  await api('auth/signup/complete/', { ceremony_id: pending.ceremony_id, credential });
 }
 
 export async function signin(): Promise<User> {

@@ -14,10 +14,10 @@ This course project develops a digital inventory and order fulfillment system fo
 
 The prototype uses React, TypeScript, and Vite for the browser UI, Django REST Framework and WebAuthn for the API and passkey accounts, and PostgreSQL for persistent data. A separate Python worker fulfills pending orders and replenishes stock.
 
-- Enroll a staff passkey with a one-day invitation. Existing passkeys continue to sign in.
+- Register a passkey with a username. An Administrator activates new staff access. Existing passkeys continue to sign in.
 - View product quantities and paginated item metadata as a Viewer.
 - Import a batch of digital codes and invalidate available items as an Operator. Accepted codes are encrypted and globally deduplicated across retained states.
-- Invite or disable staff, assign roles, maintain product types and manage the local supply simulation as an Administrator.
+- Create, activate or disable staff, assign roles, maintain product types and manage the local supply simulation as an Administrator.
 - Use the PA2 demo to order a synthetic supplier link and explicitly reveal your own fulfilled order. The worker still replenishes a configurable fixed target and retries durable jobs.
 
 The PA3 customer assignment workflow and adaptive policies are planned for Tasks 2 and 3. The [architecture guides](docs/architecture/README.md) describe the implemented Django/DRF system. Demo links use `example.invalid`. Retain the enrolled passkey for each development account.
@@ -83,8 +83,8 @@ npm --prefix frontend run build
 
 ### Staff enrollment and Task 1 walkthrough
 
-1. After `make start`, issue the first Administrator invitation from the checkout with `backend/.venv/bin/python backend/manage.py bootstrap_admin omer_admin`. The command prints the one-time invitation. Repeating it for this username before enrollment replaces the previous invitation.
-2. Open [Accept staff invitation](http://localhost:5173/signup), enter the invited username and token, and approve the passkey prompt. Sign out and sign back in with the same passkey. Administrators can issue subsequent invitations under **Staff access**. Each expires after 24 hours.
+1. After `make start`, open [Register a passkey](http://localhost:5173/signup), enter your username (for example `omer_admin`) and approve your device prompt.
+2. For the first administrator, verify that you just registered that username and run `backend/.venv/bin/python backend/manage.py bootstrap_admin omer_admin` in this checkout. Sign in with the registered passkey. Later staff register their own passkeys. In **Staff access**, refresh the list, verify the staff member, select the role and choose **Activate**. An administrator can also reserve a username and role using **Create staff** before the staff member registers.
 3. Under **Manage product types**, create a product (for example, code `workshop`). New product types start with a target of zero, so the worker will leave its stock steady. Create an Operator and a Viewer. Use a separate browser profile for each.
 4. As the Operator, select the new product. Import a synthetic code, the same code again, and `two words` on three lines. Expect **Accepted**, **Rejected · duplicate code**, **Rejected · invalid format**, and one available item. Invalidate its row, then reimport the first code. Expect zero available, one invalidated, and a duplicate rejection.
 5. As the Viewer, select the same product and inspect the retained row. Only stock controls are available. A CSRF-authenticated POST to the import endpoint returns 403. The Administrator can change this account's role or disable it from **Staff access**.

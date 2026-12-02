@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 
-import { errorMessage, passkeysAvailable, signup, type User } from '../lib/auth';
+import { errorMessage, passkeysAvailable, signup } from '../lib/auth';
 import { useLocale } from '../lib/i18n';
 
-export default function SignUp({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
+export default function SignUp() {
   const [username, setUsername] = useState('');
-  const [invitation, setInvitation] = useState('');
+  const [registered, setRegistered] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const supported = passkeysAvailable();
@@ -23,7 +23,8 @@ export default function SignUp({ onAuthenticated }: { onAuthenticated: (user: Us
     setBusy(true);
     setError('');
     try {
-      onAuthenticated(await signup(username, invitation));
+      await signup(username);
+      setRegistered(true);
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -31,11 +32,20 @@ export default function SignUp({ onAuthenticated }: { onAuthenticated: (user: Us
     }
   }
 
+  if (registered) return (
+    <div className="enrollment-layout"><section className="panel auth-panel" role="status">
+      <h1>{isTr ? 'Geçiş anahtarınız kaydedildi' : 'Passkey registered'}</h1>
+      <p>{isTr ? `${trimmed} hesabını yöneticiniz etkinleştirdiğinde giriş yapabilirsiniz.` :
+        `You can sign in once your administrator activates the account ${trimmed}.`}</p>
+      <Link to="/signin">{isTr ? 'Giriş sayfasına git' : 'Go to sign in'}</Link>
+    </section></div>
+  );
+
   return (
     <div className="enrollment-layout">
       <section className="panel auth-panel" aria-labelledby="signup-title">
-        <h1 id="signup-title">{isTr ? 'Personel davetini kullan' : 'Accept staff invitation'}</h1>
-        <p className="intro">{isTr ? 'Yöneticinizin verdiği kullanıcı adını ve davet kodunu girerek geçiş anahtarınızı kaydedin.' : 'Enter the username and invitation from your administrator, then register your passkey.'}</p>
+        <h1 id="signup-title">{isTr ? 'Geçiş anahtarı kaydet' : 'Register a passkey'}</h1>
+        <p className="intro">{isTr ? 'Kullanıcı adınızı girin ve cihazınızdaki geçiş anahtarı isteğini onaylayın.' : 'Enter your username, then register a passkey on this device.'}</p>
 
         <form onSubmit={submit} aria-busy={busy}>
           <label htmlFor="username">
@@ -78,10 +88,6 @@ export default function SignUp({ onAuthenticated }: { onAuthenticated: (user: Us
               </div>
             )}
           </div>
-
-          <label htmlFor="invitation">{isTr ? 'Davet kodu' : 'Invitation code'}</label>
-          <input id="invitation" type="password" autoComplete="off" required maxLength={100}
-            value={invitation} onChange={event => setInvitation(event.target.value)} disabled={busy} />
 
           {!supported && (
             <p className="error" role="alert">

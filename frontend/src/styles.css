@@ -1591,7 +1591,7 @@ input:disabled {
 .staff-panel { display: grid; gap: 1rem; padding: clamp(1rem, 3vw, 2rem); min-width: 0; overflow-x: auto; }
 .staff-panel h2, .staff-panel h3, .stock-counts { margin: 0; }
 .staff-panel label { display: grid; gap: .4rem; }
-.staff-panel form, .staff-panel fieldset, .invitation-result { display: grid; gap: .75rem; }
+.staff-panel form, .staff-panel fieldset { display: grid; gap: .75rem; }
 .staff-panel fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .staff-panel select, .staff-panel textarea {
   font: inherit; color: var(--text-primary); background: var(--bg-input);

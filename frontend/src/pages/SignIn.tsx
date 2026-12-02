@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 
+import { ApiError } from '../lib/api';
 import { errorMessage, passkeysAvailable, signin, type User } from '../lib/auth';
 import { useLocale } from '../lib/i18n';
 
@@ -18,7 +19,9 @@ export default function SignIn({ onAuthenticated }: { onAuthenticated: (user: Us
     try {
       onAuthenticated(await signin());
     } catch (cause) {
-      setError(errorMessage(cause));
+      setError(isTr && cause instanceof ApiError && cause.code === 'awaiting_activation'
+        ? 'Geçiş anahtarınız kayıtlı. Giriş için yöneticinizin hesabınızı etkinleştirmesi gerekiyor.'
+        : errorMessage(cause));
     } finally {
       setBusy(false);
     }
@@ -170,7 +173,7 @@ export default function SignIn({ onAuthenticated }: { onAuthenticated: (user: Us
 
         <div className="panel-bottom">
           {isTr ? 'Henüz bir hesabınız yok mu?' : 'New here?'}{' '}
-          <Link to="/signup">{isTr ? 'Personel davetini kullan' : 'Accept staff invitation'}</Link>
+          <Link to="/signup">{isTr ? 'Geçiş anahtarı kaydet' : 'Register a passkey'}</Link>
         </div>
       </section>
     </div>

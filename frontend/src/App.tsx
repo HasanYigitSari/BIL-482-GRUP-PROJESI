@@ -151,7 +151,7 @@ function AppShell() {
           </section>
         ) : (
           <Routes>
-            <Route path="/signup" element={user ? <Navigate to="/account" replace /> : <SignUp onAuthenticated={acceptUser} />} />
+            <Route path="/signup" element={user ? <Navigate to="/account" replace /> : <SignUp />} />
             <Route path="/signin" element={user ? <Navigate to="/account" replace /> : <SignIn onAuthenticated={acceptUser} />} />
             <Route path="/account" element={user ? <Account user={user} onSignedOut={() => acceptUser(null)} /> : <Navigate to="/signin" replace />} />
             <Route path="*" element={<Navigate to={user ? '/account' : '/signin'} replace />} />

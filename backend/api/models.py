@@ -38,8 +38,7 @@ class User(AbstractBaseUser):
         ADMIN = "administrator", "Administrator"
 
     role = models.CharField(max_length=16, choices=Role.choices, default=Role.VIEWER)
-    enrollment_digest = models.CharField(max_length=64, blank=True)
-    enrollment_expires = models.DateTimeField(null=True, blank=True)
+    awaiting_activation = models.BooleanField(default=False)
     username = models.CharField(max_length=30, unique=True, validators=[username_validator])
     webauthn_user_handle = models.BinaryField(max_length=32, unique=True, default=random_user_handle)
     is_active = models.BooleanField(default=True)
@@ -75,7 +74,6 @@ class Ceremony(models.Model):
         SIGNIN = "signin"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    enrollment_digest = models.CharField(max_length=64, blank=True)
     session_digest = models.CharField(max_length=64)
     operation = models.CharField(max_length=10, choices=Operation.choices)
     challenge = models.BinaryField()

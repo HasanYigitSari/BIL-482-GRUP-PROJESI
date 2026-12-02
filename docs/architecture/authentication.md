@@ -1,6 +1,6 @@
 # Accounts and authentication
 
-Implemented scope: one passkey enrolled by invitation, username-free signin, a session-protected account page, and logout. The same session protects the [inventory API and account-page controls](inventory.md). Return to the [architecture index](README.md) for component ownership.
+Implemented scope: username-only passkey registration and staff activation, username-free signin, a session-protected account page, and logout. The same session protects the [inventory API and account-page controls](inventory.md). Return to the [architecture index](README.md) for component ownership.
 
 ## Data and ownership
 
@@ -8,7 +8,7 @@ Schema lives in [models.py](../../backend/api/models.py) and [migrations/](../..
 
 | Record | Purpose and invariants |
 | --- | --- |
-| `User` | Unique lowercase username, 3–30 ASCII letters/digits/underscores; unique random 32-byte WebAuthn handle; active flag, staff role, expiring enrollment digest. Passwords are unusable. The database enforces uniqueness and lowercase usernames; serializers/manager enforce the character rules. |
+| `User` | Unique lowercase username, 3–30 ASCII letters/digits/underscores; unique random 32-byte WebAuthn handle; active flag, staff role, activation status. Passwords are unusable. The database enforces uniqueness and lowercase usernames; serializers/manager enforce the character rules. |
 | `Passkey` | Belongs to one user. Stores a globally unique credential ID, public key, signature counter, device/backup metadata, transports, creation time and last use. The schema permits multiple passkeys, but enrollment currently only happens at signup. |
 | `Ceremony` | Pending signup or signin: random challenge, operation, expiry, and HMAC digest of the browser session key. Signup also stores the proposed username and user handle. A unique constraint allows one pending ceremony per session. |
 | `RateLimitBucket` | Atomic counter per operation/source-address digest/minute. Unique key and window prevent duplicate counters. |
@@ -24,8 +24,8 @@ Routes are under `/api/v1/auth/`; see [urls.py](../../backend/api/urls.py), [vie
 | --- | --- | --- | --- |
 | `GET csrf/` | None | `200 {csrf_token}` and CSRF cookie | Public |
 | `GET me/` | None | `200 {user: {id, username, role}}` | Signed in |
-| `POST signup/begin/` | `{username, invitation}` | `200 {ceremony_id, options}` | Signed out |
-| `POST signup/complete/` | `{ceremony_id, credential}` | `201 {user: {id, username, role}}` and session | Signed out |
+| `POST signup/begin/` | `{username}` | `200 {ceremony_id, options}` | Signed out |
+| `POST signup/complete/` | `{ceremony_id, credential}` | `201 {status: "awaiting_activation"}` | Signed out |
 | `POST signin/begin/` | `{}` | `200 {ceremony_id, options}` | Signed out |
 | `POST signin/complete/` | `{ceremony_id, credential}` | `200 {user: {id, username, role}}` and session | Signed out |
 | `POST logout/` | `{}` | `204`, session invalidated | Signed in |
@@ -38,18 +38,18 @@ Handled errors use `{code, message}`: invalid/expired ceremonies generally retur
 
 [services.py](../../backend/api/services.py) owns these flows:
 
-1. Begin checks the rate limit and signed-out state. Signup matches the normalized username and HMAC of the submitted invitation against an active staff account with an unexpired invitation. A browser session is created if needed.
+1. Begin checks the rate limit and signed-out state. Signup accepts a fresh username or a staff account reserved for enrollment. Registered or disabled accounts reject enrollment. A browser session is created if needed.
 2. Under a database transaction, lock the session row, replace any existing pending ceremony for that session, and issue a random 32-byte challenge expiring in five minutes. Signup requests discoverable credentials; both flows require user verification.
 3. The frontend calls the browser's passkey prompt and posts the result with the ceremony ID.
 4. Complete locks the session, then its matching unexpired ceremony. The WebAuthn library verifies the expected challenge, RP ID, exact origin and required user verification. Signin additionally locks the credential row, requires an active owner and matching user handle, and verifies the signature/counter and unchanged backup eligibility.
-5. Signup locks the invited account, rechecks the same invitation, stores the verified passkey and consumes the invitation in the same transaction. On signin, the server updates the counter, backup state and last-use timestamp. The successful transaction deletes the ceremony, so it cannot complete twice. Failed transactions roll back; the pending ceremony remains until expiry or replacement.
-6. The view establishes the Django login session and sets a fixed 24-hour expiry. This happens after the credential transaction commits. Login rotates the anonymous session key. Logout invalidates the current session.
+5. Signup creates a new Viewer or locks the reserved account and verifies its handle. It saves the passkey and marks the account inactive and awaiting activation in one transaction. On signin, the server updates the counter, backup state and last-use timestamp. The successful transaction deletes the ceremony, so it cannot complete twice. Failed transactions roll back; the pending ceremony remains until expiry or replacement.
+6. Successful signin establishes the Django login session and sets a fixed 24-hour expiry. This happens after the credential transaction commits. Login rotates the anonymous session key. Logout invalidates the current session.
 
 The same lock order is used by begin and complete to serialize overlapping requests from the same session. Username and credential uniqueness constraints settle concurrent signup conflicts. Different tabs in the same browser session replace each other's pending ceremonies.
 
 ## Staff administration
 
-`bootstrap_admin` issues the first administrator invitation from the local command line. Existing PA2 accounts retain their credentials and start as Viewers. After enrollment the Administrator uses the [staff API](../../backend/api/staff.py) to list accounts (`GET staff/`), invite a username and role (`POST staff/`), or change role, activation or a pending invitation (`POST staff/<id>/`). An invitation is shown once and is valid for 24 hours. Renewing one invalidates outstanding registration attempts. Administrators use another administrator to change their own privileges. Disabled users lose API access on their next request. Re-enabling an account requires a fresh sign-in or an invitation if enrollment is still pending.
+`bootstrap_admin <username>` activates the first administrator after that person has registered their passkey. Staff may register first or have an administrator reserve their username and role (`POST staff/`). Both flows require an administrator to confirm the intended person has completed registration before activating their access (`POST staff/<id>/` with `is_active: true`). The staff list marks enrolled accounts awaiting activation separately from disabled accounts. Already enrolled and active users keep their credentials and roles through migration 0005. Disabling an account invalidates its sessions.
 
 ## Session and frontend behavior
 
@@ -70,6 +70,6 @@ Signup/signin UI checks secure-context and WebAuthn availability and blocks repe
 - Signup and signin each allow 30 combined begin/complete requests per source address per minute. The source is `REMOTE_ADDR`; forwarding headers are not trusted. With local Vite proxying, browsers share the proxy's bucket. This is not yet a production proxy/rate-limit design.
 - The application security logger records event names, rejection codes and internal account IDs. Do not add credentials, challenges, session keys or recovery secrets to logs.
 - Additional-passkey enrollment, recovery codes, passkey removal and logout of all sessions are not implemented. Losing access to every copy of the enrolled credential means losing account access. Recovery discussed in conversation remains a proposal.
-- Authentication does not establish a person's real-world identity. The local administrator distributes invitations to the intended staff members.
+- Authentication does not establish a person's real-world identity. The administrator verifies the staff member before enabling access.
 
 Static checks and the manual browser walkthrough are in the [project README](../../README.md#checks-and-manual-walkthrough). Automated tests and a complete security audit are deferred; this document records behavior, not a production security certification.

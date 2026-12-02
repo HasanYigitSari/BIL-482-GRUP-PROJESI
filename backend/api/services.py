@@ -27,7 +27,7 @@ from webauthn.helpers.structs import (
 )
 
 from .errors import AuthError
-from .models import Ceremony, Passkey, RateLimitBucket, User
+from .models import Ceremony, Passkey, RateLimitBucket, User, random_user_handle
 
 
 logger = logging.getLogger("api.security")
@@ -70,34 +70,16 @@ def create_ceremony(session, operation, **fields):
         )
 
 
-def renew_invitation(user):
-    invitation = secrets.token_urlsafe(32)
-    digest = salted_hmac("staff-enrollment", invitation, algorithm="sha256").hexdigest()
-    user.enrollment_digest = digest
-    user.enrollment_expires = timezone.now() + timedelta(days=1)
-    user.save(update_fields=["enrollment_digest", "enrollment_expires"])
-    return invitation
+def check_enrollment(user):
+    if user and (not user.is_active or user.passkeys.exists()):
+        raise AuthError("username_unavailable", "This username is unavailable for registration.", 409)
 
 
-@transaction.atomic
-def invite_staff(username, role):
-    user = User.objects.create_user(username=username, role=role)
-    return user, renew_invitation(user)
-
-
-def invited_staff(query, **lookup):
-    user = query.filter(is_active=True, enrollment_expires__gt=timezone.now(), **lookup).first()
-    if user is None or not user.enrollment_digest:
-        raise AuthError("invalid_invitation", "This invitation is invalid, expired or already used.", 403)
-    return user
-
-
-def begin_signup(session, username, invitation):
-    digest = salted_hmac("staff-enrollment", invitation, algorithm="sha256").hexdigest()
-    user = invited_staff(User.objects, username=username, enrollment_digest=digest)
-    ceremony = create_ceremony(
-        session, Ceremony.Operation.SIGNUP, username=username, enrollment_digest=digest, user_handle=bytes(user.webauthn_user_handle)
-    )
+def begin_signup(session, username):
+    user = User.objects.filter(username=username).first()
+    check_enrollment(user)
+    handle = bytes(user.webauthn_user_handle) if user else random_user_handle()
+    ceremony = create_ceremony(session, Ceremony.Operation.SIGNUP, username=username, user_handle=handle)
     options = generate_registration_options(
         rp_id=settings.WEBAUTHN_RP_ID,
         rp_name=settings.WEBAUTHN_RP_NAME,
@@ -157,11 +139,19 @@ def complete_signup(session, ceremony_id, credential):
                 raise AuthError("invalid_passkey", "The passkey could not be verified. Please try again.") from exc
             if len(verified.credential_id) > 1023:
                 raise AuthError("invalid_passkey", "This credential is not supported.")
-            user = invited_staff(User.objects.select_for_update(), username=ceremony.username,
-                                 webauthn_user_handle=bytes(ceremony.user_handle), enrollment_digest=ceremony.enrollment_digest)
-            user.enrollment_digest = ""
-            user.enrollment_expires = None
-            user.save(update_fields=["enrollment_digest", "enrollment_expires"])
+            user = User.objects.select_for_update().filter(username=ceremony.username).first()
+            check_enrollment(user)
+            handle = bytes(ceremony.user_handle)
+            if user is None:
+                user = User.objects.create_user(username=ceremony.username, webauthn_user_handle=handle,
+                                                is_active=False, awaiting_activation=True)
+            else:
+                if bytes(user.webauthn_user_handle) != handle:
+                    raise AuthError("signup_conflict", "The account changed. Please start registration again.", 409)
+                # A username alone cannot establish ownership of a preassigned staff role.
+                user.is_active = False
+                user.awaiting_activation = True
+                user.save(update_fields=["is_active", "awaiting_activation"])
             Passkey.objects.create(
                 user=user,
                 credential_id=verified.credential_id,
@@ -186,7 +176,7 @@ def complete_signin(session, ceremony_id, credential):
         except (WebAuthnException, ValueError, TypeError, KeyError) as exc:
             raise AuthError("invalid_passkey", "The passkey could not be verified. Please try again.") from exc
         passkey = Passkey.objects.select_for_update().filter(credential_id=parsed.raw_id).first()
-        if passkey is None or not passkey.user.is_active:
+        if passkey is None or (not passkey.user.is_active and not passkey.user.awaiting_activation):
             raise AuthError("invalid_passkey", "The passkey could not be verified. Please try again.")
         # Username-free signin requires the authenticator's user handle to match its owner.
         if parsed.response.user_handle is None or not constant_time_compare(
@@ -205,6 +195,8 @@ def complete_signin(session, ceremony_id, credential):
             )
         except (WebAuthnException, ValueError, TypeError, KeyError) as exc:
             raise AuthError("invalid_passkey", "The passkey could not be verified. Please try again.") from exc
+        if passkey.user.awaiting_activation:
+            raise AuthError("awaiting_activation", "Your passkey is registered. Your administrator must activate the account before sign-in.", 403)
         if verified.credential_device_type.value != passkey.device_type:
             raise AuthError("invalid_passkey", "The passkey could not be verified. Please try again.")
         passkey.sign_count = verified.new_sign_count
