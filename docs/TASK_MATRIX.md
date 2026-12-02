@@ -31,6 +31,7 @@ Add a row for each contribution. Identify the task or use case, the file or comp
 
 | Team member | Student number | Task and actual contribution | Files, sections or test IDs | Evidence | Status |
 | --- | --- | --- | --- | --- | --- |
-| Ömer Kılınç | 261111011 | Task 1 staff enrollment, permissions, encrypted imports, State transitions, dashboard, migration and design (with Codex). | `backend/api/`, `frontend/src/`, migrations 0003–0004, architecture guides, PA3 design. | Task 1 feature commit containing this row, design Appendix B and acceptance workbook rows AT-01/05/12/13. | Verified locally |
+| Ömer Kılınç | 261111011 | Task 1 staff enrollment, permissions, encrypted imports, State transitions, dashboard, migration and design (with Codex). | `backend/api/`, `frontend/src/`, migrations 0003–0004, architecture guides, PA3 design. | [Task 1 PR #8](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/pull/8), design Appendix B and acceptance workbook rows AT-01/05/12/13. | Verified locally |
+| Ömer Kılınç | 261111011 | Task 2 customer records, atomic assignment, retry handling, shared history, protected code retrieval and verification (with Codex). | `backend/api/inventory/`, migration 0006, `CustomerAssignments.tsx`, README, design §§2–11 and Appendix B. | API `6482e2e`, dashboard `59c534c`, verified picker `47a0878`. Workbook sheet **Task 2**, AT-02/03/04/08/11/19 and UI. | Verified locally |
 | Deren Berk | 221101068 | — | — | — | Pending entry |
 | Hasan Yiğit Sarı | 231101050 | — | — | — | Pending entry |
