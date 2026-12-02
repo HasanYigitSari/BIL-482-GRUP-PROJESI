@@ -1,3 +1,4 @@
+from cryptography.fernet import InvalidToken
 from django.conf import settings
 from django.db.models import Count, Q
 from django.db import IntegrityError, transaction
@@ -9,9 +10,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from api.permissions import AdministratorAccess, OperatorAccess
-from api.models import AcquisitionJob, InventoryItem, MockProviderControl, Order, Product
+from api.models import AcquisitionJob, Customer, InventoryItem, MockProviderControl, Order, Product
 from . import services
 from .protection import decrypt
+from .serializers import AssignmentSerializer, AssignItemSerializer, CustomerSerializer
 from .serializers import ProductEditSerializer, ItemSerializer, ImportSerializer
 from .serializers import AcquisitionSerializer, DemoActionSerializer, OrderSerializer, PlaceOrderSerializer, ProductSerializer
 
@@ -47,7 +49,7 @@ class OrdersView(InventoryView):
     permission_classes = [OperatorAccess]
 
     def get(self, request):
-        orders = Order.objects.filter(user=request.user).select_related("product", "item").order_by("-created_at", "-id")
+        orders = Order.objects.filter(user=request.user, customer__isnull=True).select_related("product", "item").order_by("-created_at", "-id")
         paginator = InventoryPagination()
         page = paginator.paginate_queryset(orders, request)
         return paginator.get_paginated_response(OrderSerializer(page, many=True).data)
@@ -77,7 +79,7 @@ class DemoInventoryView(InventoryView):
                 "id": product.pk, "name": product.name, "target_stock": product.target_stock,
                 "available_count": services.available_items(product).count(),
                 "pending_count": Order.objects.filter(product=product, status=Order.Status.PENDING).count(),
-                "fulfilled_count": Order.objects.filter(product=product, status=Order.Status.FULFILLED).count(),
+                "fulfilled_count": Order.objects.filter(product=product, customer__isnull=True, status=Order.Status.FULFILLED).count(),
                 "acquisition": AcquisitionSerializer(job).data if job else None,
             })
         return {"paused": control.paused, "fail_next": control.fail_next, "products": products}
@@ -140,6 +142,59 @@ class OrderLinkView(InventoryView):
     permission_classes = [OperatorAccess]
 
     def post(self, request, pk):
-        order = get_object_or_404(Order.objects.select_related("item"), pk=pk, user=request.user,
+        order = get_object_or_404(Order.objects.select_related("item"), pk=pk, user=request.user, customer__isnull=True,
                                   status=Order.Status.FULFILLED, item__acquisition__isnull=False)
         return Response({"url": decrypt(order.item.ciphertext)})
+
+
+class CustomersView(InventoryView):
+    permission_classes = [OperatorAccess]
+
+    def get(self, request):
+        return Response({"customers": CustomerSerializer(Customer.objects.order_by("-id"), many=True).data})
+
+    def post(self, request):
+        data = CustomerSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        data.save()
+        return Response(data.data, status=201)
+
+
+class CustomerDetailView(InventoryView):
+    permission_classes = [OperatorAccess]
+
+    @transaction.atomic
+    def post(self, request, pk):
+        customer = get_object_or_404(Customer.objects.select_for_update(), pk=pk)
+        data = CustomerSerializer(customer, data=request.data, partial=True)
+        data.is_valid(raise_exception=True)
+        data.save()
+        return Response(data.data)
+
+
+class AssignmentsView(InventoryView):
+    permission_classes = [OperatorAccess]
+
+    def get(self, request):
+        rows = Order.objects.filter(customer__isnull=False).select_related("product", "user").order_by("-fulfilled_at", "-id")
+        paginator = InventoryPagination()
+        page = paginator.paginate_queryset(rows, request)
+        return paginator.get_paginated_response(AssignmentSerializer(page, many=True).data)
+
+    def post(self, request):
+        data = AssignItemSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        assignment, created = services.assign_item(request.user, **data.validated_data)
+        return Response(AssignmentSerializer(assignment).data, status=201 if created else 200)
+
+
+class AssignmentCodeView(InventoryView):
+    permission_classes = [OperatorAccess]
+
+    def post(self, request, pk):
+        assignment = get_object_or_404(Order.objects.select_related("item"), pk=pk, customer__isnull=False)
+        try:
+            code = decrypt(assignment.item.ciphertext)
+        except InvalidToken as exc:
+            raise services.InventoryError("code_unavailable", "The assigned code could not be retrieved.", 503) from exc
+        return Response({"code": code})

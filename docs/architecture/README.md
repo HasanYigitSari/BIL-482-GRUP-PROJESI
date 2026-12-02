@@ -8,7 +8,7 @@ The [PA2 Software Design Document](../4_Software%20Design%20Document.md) is the 
 
 ## Current scope
 
-Administrators activate staff access and maintain products. Viewers inspect stock and Operators import or invalidate digital codes. The PA2 demo uses the same item State behavior for fulfilled orders. The worker replenishes toward a fixed target. [PA3 design and traceability](../5_Software%20Design%20Document.md)
+Administrators activate staff access and maintain products. Viewers inspect stock and Operators import or invalidate digital codes, maintain customers and assign available items. Authorized staff can retrieve a code from shared assignment history. The PA2 demo uses the same item State behavior for fulfilled orders. The worker replenishes toward a fixed target. [PA3 design and traceability](../5_Software%20Design%20Document.md)
 
 ## System map
 
