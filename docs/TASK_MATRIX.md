@@ -2,7 +2,7 @@
 
 **Project** · DAFS — Demand-Adaptive Inventory and Instant Order Fulfillment System
 **Submission date** · 5 December 2026
-**Version** · Task 3, 3 December 2026
+**Version** · Task 4 review, 3 December 2026
 
 ## Table of contents
 
@@ -31,8 +31,11 @@ Add a row for each contribution. Identify the task or use case, the file or comp
 
 | Team member | Student number | Task and actual contribution | Files, sections or test IDs | Evidence | Status |
 | --- | --- | --- | --- | --- | --- |
-| Ömer Kılınç | 261111011 | Task 1 staff enrollment, permissions, encrypted imports, State transitions, dashboard, migration and design (with Codex). | `backend/api/`, `frontend/src/`, migrations 0003–0004, architecture guides, PA3 design. | [Task 1 PR #8](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/pull/8), design Appendix B and acceptance workbook rows AT-01/05/12/13. | Verified locally |
+| Ömer Kılınç | 261111011 | Task 1 staff enrollment, permissions, encrypted imports, State transitions, dashboard, migration and design (with Codex). | `backend/api/`, `frontend/src/`, migrations 0003–0005, architecture guides, PA3 design. | [Task 1 PR #8](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/pull/8), design Appendix B and acceptance workbook rows AT-01/05/12/13. | Verified locally |
 | Ömer Kılınç | 261111011 | Task 2 customer records, atomic assignment, retry handling, shared history, protected code retrieval and verification (with Codex). | `backend/api/inventory/`, migration 0006, `CustomerAssignments.tsx`, README, design §§2–11 and Appendix B. | [Task 2 PR #9](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/pull/9), API `6482e2e`, dashboard `59c534c`, verified picker `47a0878`. Workbook sheet **Task 2**, AT-02/03/04/08/11/19 and UI. | Verified locally |
 | Ömer Kılınç | 261111011 | Task 3 policy settings, demand evaluation, supplier adapters and design (with Codex). | Migration 0007, inventory services, worker, StockPolicy, InventoryDemo, SRS §10.4 and design §8. | Local `3f9db862c77d`. Workbook sheet **Task 3**, AT-05/06/07/09/13/16/18. | Verified locally |
+| Ömer Kılınç | 261111011 | Fixed policy conflicts, retired the duplicate target action and documented State, Strategy and Adapter (with Codex). | Inventory serializers, views, services and pattern registries, StockPolicy and inventory guide. | Local `8858fa0`, **Task 4** rows 11–12. | Verified locally |
+| Ömer Kılınç | 261111011 | Integrated checks and local HTTP benchmark executed by Codex. | [Workbook](pa3/PA3%20Acceptance%20Results.xlsx), [raw AT-14 data](pa3/AT-14.csv) and staff dashboard captures. | Local `104c8cd`, **Task 4** rows 9–16 tested at `8858fa0`. Row 17 awaits two members. | AT-15 pending |
+| Ömer Kılınç | 261111011 | Reconciled the PA3 design, new diagrams, contribution record and reviewer walkthrough with the implemented app (with Codex). | Design §§1–17, Figures 1–8, Appendices A–B, README and architecture index. | Local `b46eabc`, [Word](pa3/PA3%20Software%20Design%20Document.docx) and [PDF](pa3/PA3%20Software%20Design%20Document.pdf), version 0.6. | Team review pending |
 | Deren Berk | 221101068 | — | — | — | Pending entry |
 | Hasan Yiğit Sarı | 231101050 | — | — | — | Pending entry |
