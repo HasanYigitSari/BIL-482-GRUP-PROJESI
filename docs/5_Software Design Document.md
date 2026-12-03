@@ -186,7 +186,7 @@ Under `/api/v1/`, an Operator posts `{codes: [...]}` to `products/<id>/import/`.
 
 For UC-02, `POST customers/` with `{}` creates a customer. Staff can update its email with `POST customers/12/`. An example assignment body is `{"product_id":3,"customer_id":12,"request_id":"5cf09416-4e25-45b2-9ffd-98cf61d54470"}` for `POST assignments/`. The response carries assignment and item IDs, the recipient, staff, product and assignment time. `GET assignments/` pages through the same metadata. `POST assignments/42/code/` with CSRF protection retrieves the code for assignment 42. A decryption failure returns 503 and permits another retrieval against the same assignment.
 
-An Administrator can POST `{"strategy":"adaptive","provider_key":"voucher","min_stock":1,"target_stock":3,"max_stock":8}` to `products/3/policy/`. A GET returns the active policy and demand counts. A 400 validation response leaves the previous settings intact.
+An Administrator sends the last read policy object as `expected_policy` alongside the replacement fields, for example `{"strategy":"adaptive","provider_key":"voucher","min_stock":1,"target_stock":3,"max_stock":8}` to `products/3/policy/`. A GET returns the active policy and demand counts. A 400 validation error or 409 policy conflict leaves the previous settings intact.
 
 ## 12. Performance considerations
 

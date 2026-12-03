@@ -45,6 +45,7 @@ class DemandAdaptive:
         return target
 
 
+# Strategy lets products change stock rules without changing the worker or supplier recovery.
 STRATEGIES: dict[str, ReplenishmentStrategy] = {
     Product.Strategy.FIXED: FixedTarget(),
     Product.Strategy.ADAPTIVE: DemandAdaptive(),

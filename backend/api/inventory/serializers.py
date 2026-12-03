@@ -42,15 +42,8 @@ class AcquisitionSerializer(serializers.ModelSerializer):
 
 class DemoActionSerializer(serializers.Serializer):
     product_id = serializers.IntegerField(min_value=1)
-    action = serializers.ChoiceField(choices=["pause", "resume", "fail_next", "set_target", "retry"])
-    target_stock = serializers.IntegerField(min_value=0, max_value=2147483647, required=False)
+    action = serializers.ChoiceField(choices=["pause", "resume", "fail_next", "retry"])
 
-    def validate(self, attrs):
-        if attrs["action"] == "set_target" and "target_stock" not in attrs:
-            raise serializers.ValidationError("A target stock value is required.")
-        if attrs["action"] != "set_target" and "target_stock" in attrs:
-            raise serializers.ValidationError("Target stock is only accepted by set_target.")
-        return attrs
 
 class ProductEditSerializer(serializers.ModelSerializer):
     class Meta:
@@ -92,6 +85,7 @@ class AssignmentSerializer(serializers.ModelSerializer):
 
 
 class PolicySerializer(serializers.Serializer):
+    expected_policy = serializers.DictField(write_only=True)
     strategy = serializers.ChoiceField(choices=Product.Strategy.choices)
     provider_key = serializers.ChoiceField(choices=list(PROVIDERS))
     min_stock = serializers.IntegerField(min_value=0, max_value=2147483647)

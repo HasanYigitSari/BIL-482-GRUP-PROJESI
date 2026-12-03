@@ -224,6 +224,9 @@ class PolicyView(InventoryView):
         data.is_valid(raise_exception=True)
         product = get_object_or_404(Product.objects.select_for_update(), pk=pk)
         settings = data.validated_data
+        # Compare the editable fields under the same lock as worker resizes.
+        if settings.pop("expected_policy") != PolicySerializer(product).data:
+            raise services.InventoryError("policy_conflict", "The policy changed. Review the current settings before saving.")
         if product.strategy != settings["strategy"] or product.target_stock != settings["target_stock"]:
             product.policy_started_at = timezone.now()
         for field, value in settings.items():

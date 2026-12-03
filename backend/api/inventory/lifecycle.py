@@ -36,6 +36,7 @@ class Invalidated(ItemState):
     """Terminal state retained for duplicate detection."""
 
 
+# State keeps legal transitions in one place so both allocation paths reject terminal items.
 STATES = {
     InventoryItem.State.AVAILABLE: Available(),
     InventoryItem.State.ASSIGNED: Assigned(),

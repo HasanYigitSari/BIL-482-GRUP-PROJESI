@@ -184,17 +184,12 @@ def fail_acquisition(job_id, code, *, temporary=False):
 
 
 @transaction.atomic
-def update_demo(product_id, action, target_stock=None):
+def update_demo(product_id, action):
     try:
         product = Product.objects.select_for_update().get(pk=product_id)
     except Product.DoesNotExist as exc:
         raise NotFound("Product not found.") from exc
-    if action == "set_target":
-        if product.strategy != Product.Strategy.FIXED or not product.min_stock <= target_stock <= product.max_stock:
-            raise InventoryError("invalid_target", "Use the product policy to change strategy or limits.", status=400)
-        product.target_stock = target_stock
-        product.save(update_fields=["target_stock"])
-    elif action == "retry":
+    if action == "retry":
         job = AcquisitionJob.objects.filter(product=product, state=AcquisitionJob.State.BLOCKED).first()
         if job is None:
             raise InventoryError("nothing_blocked", "There is no blocked acquisition to retry.")

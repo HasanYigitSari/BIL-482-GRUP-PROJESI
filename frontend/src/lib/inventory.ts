@@ -16,7 +16,7 @@ export type DemoProduct = {
   pending_count: number; fulfilled_count: number; acquisition: Acquisition | null;
 };
 export type DemoState = { paused: boolean; fail_next: boolean; products: DemoProduct[] };
-export type DemoAction = 'pause' | 'resume' | 'fail_next' | 'set_target' | 'retry';
+export type DemoAction = 'pause' | 'resume' | 'fail_next' | 'retry';
 export type Submission = { product_id: number; request_id: string };
 
 export const getProducts = (signal?: AbortSignal) => api<{ products: Product[]; role: Role }>('products/', undefined, signal);
@@ -31,8 +31,8 @@ export async function getDemo(signal?: AbortSignal): Promise<DemoState | null> {
   }
 }
 
-export const changeDemo = (product_id: number, action: DemoAction, target_stock?: number) =>
-  api<DemoState>('demo/inventory/', { product_id, action, ...(target_stock === undefined ? {} : { target_stock }) });
+export const changeDemo = (product_id: number, action: DemoAction) =>
+  api<DemoState>('demo/inventory/', { product_id, action });
 
 export function inventoryError(error: unknown): string {
   return error instanceof ApiError ? error.message : 'The request could not be completed. Please try again.';

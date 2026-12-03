@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { api } from '../lib/api';
+import { api, ApiError } from '../lib/api';
 import { useLocale } from '../lib/i18n';
 import { inventoryError } from '../lib/inventory';
 
@@ -19,6 +19,7 @@ export default function StockPolicy({ productId }: { productId: number }) {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [conflict, setConflict] = useState(false);
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
@@ -45,12 +46,17 @@ export default function StockPolicy({ productId }: { productId: number }) {
     setBusy(true); setError('');
     try {
       setSnapshot(await api<Snapshot>(url, {
+        expected_policy: snapshot!.policy,
         strategy: fields.get('strategy'), provider_key: fields.get('provider_key'),
         min_stock: Number(fields.get('min_stock')), target_stock: Number(fields.get('target_stock')),
         max_stock: Number(fields.get('max_stock')),
       }));
       setSaved(true); setEditing(false);
-    } catch (cause) { setError(inventoryError(cause)); }
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.code === 'policy_conflict') {
+        setSnapshot(undefined); setConflict(true); setEditing(false);
+      } else setError(inventoryError(cause));
+    }
     finally { setBusy(false); }
   }
 
@@ -62,6 +68,9 @@ export default function StockPolicy({ productId }: { productId: number }) {
   return <details onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>{tr ? 'Stok yenileme politikası' : 'Replenishment policy'}</summary>
     {error && <p className="error" role="alert">{error}</p>}
+    {conflict && <p className="error" role="alert">{tr
+      ? 'Politika değişti. Düzenlemeniz kaydedilmedi. Güncel ayarları inceleyip yeniden deneyin.'
+      : 'The policy changed. Your edit was not saved. Review the current settings and try again.'}</p>}
     {saved && <p role="status">{tr ? 'Politika kaydedildi.' : 'Policy saved.'}</p>}
     {!policy && !error && <p>{tr ? 'Yükleniyor…' : 'Loading…'}</p>}
     {policy && snapshot && <>
@@ -70,7 +79,7 @@ export default function StockPolicy({ productId }: { productId: number }) {
       <p>{tr ? 'Müşteriye atamalar' : 'Customer assignments'} · {tr ? 'Son saat' : 'Past hour'} {snapshot.assignments_hour}
         {' · '}{tr ? 'Son 24 saat' : 'Past 24 hours'} {snapshot.assignments_day}</p>
       {snapshot.resized_at && <p>{tr ? 'Son otomatik değişiklik' : 'Last automatic change'} · {new Date(snapshot.resized_at).toLocaleString()}</p>}
-      {!editing ? <button className="button secondary compact" onClick={() => { setEditing(true); setSaved(false); }}>
+      {!editing ? <button className="button secondary compact" onClick={() => { setEditing(true); setSaved(false); setConflict(false); }}>
         {tr ? 'Politikayı düzenle' : 'Edit policy'}
       </button> : <form onSubmit={save}>
         <fieldset disabled={busy}>

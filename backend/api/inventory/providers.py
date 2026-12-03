@@ -72,6 +72,7 @@ class VoucherAdapter:
         return ProviderItem(f"voucher-{voucher['serial']}", f"https://example.invalid{voucher['path']}")
 
 
+# Adapter translates distinct supplier contracts so both share validation, retry and storage.
 PROVIDERS: dict[str, Provider] = {"mock": LinkAdapter(), "voucher": VoucherAdapter()}
 
 

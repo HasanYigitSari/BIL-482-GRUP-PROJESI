@@ -102,7 +102,7 @@ npm --prefix frontend run build
 ### Replenishment walkthrough
 
 1. As Administrator, select a fresh product under **Stock inventory → Replenishment policy → Edit policy**. Choose **Fixed**, **Voucher**, minimum 0, target 2 and maximum 8. Save and wait for two available items. Under **PA2 demo orders → Local simulation**, choose the same **Supply product** to inspect its job.
-2. Switch to **Demand-adaptive** with minimum 1. Try a maximum below the target. Expect a rejection and the previous policy to remain active. Save a valid maximum and lower the target to 1. Both items remain.
+2. Switch to **Demand-adaptive** with minimum 1. Try a maximum below the target. Expect a rejection and the previous policy to remain active. Save a valid maximum and lower the target to 1. If another edit or a worker resize changes the settings, review the refreshed policy and reapply your change. Both items remain.
 3. For a burst, pause supply, import enough to have 11 available, set adaptive limits 1–8 and target 3, then assign all 11 to a customer within an hour. The worker still evaluates while paused. Expect a target of 6, unchanged on subsequent passes. Resume supply.
 4. To check recovery, wait until all products are at target. Select **Link** for new jobs, arm **Fail next attempt**, then assign one item. Expect a retry followed by one replacement. Repeat with **Voucher**. Pause and fail-next are shared across all products. Existing jobs keep their original supplier.
 
