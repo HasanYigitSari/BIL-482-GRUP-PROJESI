@@ -10,7 +10,8 @@ The existing Django `api` app owns the schema in [models.py](../../backend/api/m
 | --- | --- |
 | `Product` | Unique code, display name, nonnegative available-stock target, provider key and provider product reference. |
 | `InventoryItem` | Product, lifecycle state, ciphertext, unique keyed fingerprint and creation time. Supplier rows also have a unique supplier reference and an acquisition. Staff imports have no acquisition. Stock is counted from stored states. |
-| `Order` | Owner, product, client request UUID, status, optional one-to-one item and timestamps. `(user, request_id)` is unique. A check requires pending orders to have no item/fulfillment time and fulfilled orders to have both. An item can belong to only one order. |
+| `Customer` | Generated ID, optional email and creation/update timestamps. Staff identify recipients by ID. |
+| `Order` | Staff owner, optional customer, product, client request UUID, status, optional one-to-one item and timestamps. `(user, request_id)` is unique. A check requires pending orders to have no item/fulfillment time and fulfilled orders to have both. An item can belong to only one order. A customer reference requires fulfilled status. Migration 0006 leaves the customer empty for all PA2 orders. |
 | `AcquisitionJob` | UUID doubles as the stable provider request ID. Stores the product, a snapshot of its provider mapping, state, attempt count, retry time and a sanitized error code. A partial unique constraint permits at most one unfinished job per product, including blocked jobs. |
 | `MockProviderControl` | Singleton row `1`, holding shared pause and fail-next flags. Both survive process restarts. |
 
@@ -22,7 +23,13 @@ Viewer, Operator and Administrator can read the product catalog and paginated it
 
 `import_codes` accepts 1–100 rows, keeps their original order, and returns a 1-based row number and status. Each code is a case-sensitive string of 1–2,000 printable characters after trimming, with no internal whitespace. Rows commit independently. A database-unique HMAC-SHA256 fingerprint prevents duplicate inserts even across products, concurrent requests and terminal states. Fernet encrypts each code with randomized authenticated encryption. [Code protection](../../backend/api/inventory/protection.py)
 
-`invalidate_item` and `fulfill_waiting` lock the product before invoking the current [item state](../../backend/api/inventory/lifecycle.py). Available permits assignment or invalidation. Both terminal states reject further transitions. Rejected rows, stock listings and transaction logs expose no item value. Legacy self-orders consume only supplier stock. Customer assignment of protected staff imports belongs to Task 2.
+`invalidate_item` and `fulfill_waiting` lock the product before invoking the current [item state](../../backend/api/inventory/lifecycle.py). Available permits assignment or invalidation. Both terminal states reject further transitions. Rejected rows, stock listings and transaction logs expose no item value. Legacy self-orders consume only supplier stock. Staff can assign either imported or supplier stock to customers.
+
+## Customer assignment
+
+`assign_item` locks the staff row and checks the request UUID before inspecting stock. A replay with matching customer and product returns the original assignment, including after stock reaches zero. Reusing the UUID for a different customer, product or legacy self-order returns a conflict. New assignments lock the product, select the oldest available item by creation time and ID, invoke its State transition, insert a fulfilled order with its customer and staff references, and evaluate replenishment. PostgreSQL commits these writes together. Empty stock returns 409 without an order or reservation. Failed transactions release the item for a subsequent attempt.
+
+Operators and Administrators share assignment history across staff. History queries read item IDs from orders. Only the separate code action decrypts the assigned item. A failed decryption returns a generic 503 and leaves the assignment intact. The PA2 order endpoints operate only on records with no customer and restrict history and retrieval to the owner.
 
 ## Ordering and allocation
 
@@ -72,6 +79,10 @@ Future real adapters must support equivalent durable idempotency or reconciliati
 | `GET products/<id>/items/` | All staff. Page of 20 items with ID, product ID, state and creation time. |
 | `POST products/<id>/import/` | Operator or Administrator. Input `{codes: [...]}`, output `{rows: [{row, status}]}` with accepted, duplicate or invalid status. |
 | `POST products/<id>/items/<item_id>/invalidate/` | Operator or Administrator. Returns item metadata on success, 409 for a terminal item. |
+| `GET customers/`, `POST customers/`, `POST customers/<id>/` | Operator or Administrator. List customers, create with an optional email (empty body object allowed), or update email. Returns ID, email and both timestamps. |
+| `POST assignments/` | Send `{product_id, customer_id, request_id}`. Returns assignment metadata with 201 for creation or 200 for replay. Empty stock and conflicting requests return 409 with distinct error codes. |
+| `GET assignments/?page=1` | Shared staff history, 20 per page, newest first. Each record includes assignment, item, product, staff and customer IDs, product and staff names, and assignment time. |
+| `POST assignments/<id>/code/` | Operator or Administrator, CSRF required. Returns `{code}` for the linked item. Unknown or legacy assignment IDs return 404. |
 | `POST orders/<id>/link/` | Operator or Administrator. Reveals the owner's fulfilled synthetic supplier link on request. |
 | `POST orders/` | Operator or Administrator. Accepts `{product_id, request_id}` (UUID). Returns `{order}` with `201` for a new order or `200` for a replay. Unknown product: `404`; invalid input: `400`; request/product conflict: `409`. |
 | `GET orders/?page=1` | Operator or Administrator, own orders only, newest `(created_at, id)` first, 20 per page: `{count, next, previous, results}`. |
@@ -85,6 +96,8 @@ Acquisition summaries expose `state`, `attempts`, `retry_at`, `error_code`, `mes
 ## Frontend and local verification
 
 [StaffInventory.tsx](../../frontend/src/components/StaffInventory.tsx) owns the product selector, metadata, row results and permitted item actions. [StaffAdmin.tsx](../../frontend/src/components/StaffAdmin.tsx) manages accounts. [Inventory.tsx](../../frontend/src/components/Inventory.tsx) preserves personal demo orders under the PA2 section. [InventoryDemo.tsx](../../frontend/src/components/InventoryDemo.tsx) contains the local controls. [lib/inventory.ts](../../frontend/src/lib/inventory.ts) defines API types and calls the shared [api.ts](../../frontend/src/lib/api.ts) helper.
+
+[CustomerAssignments.tsx](../../frontend/src/components/CustomerAssignments.tsx) uses the selected stock product. Operators and Administrators select a customer by ID, optionally create or update an email, and submit one assignment. Before posting, the panel saves the product, customer and UUID in tab-scoped session storage keyed by staff ID. A retry reuses those exact inputs across reloads. Confirmed results refresh stock and history. Staff can refresh shared history and reveal or hide individual codes. Revealed codes live only in component memory.
 
 Legacy demo data refreshes two seconds after the preceding batch settles. Requests within a batch run together; batches do not overlap, including on failure. Hiding or unmounting the page cancels requests and polling; returning to the page refreshes immediately. A `404` demo response hides the panel. Session expiry uses the shared authentication event and redirects to signin.
 

@@ -20,7 +20,7 @@ The prototype uses React, TypeScript, and Vite for the browser UI, Django REST F
 - Create, activate or disable staff, assign roles, maintain product types and manage the local supply simulation as an Administrator.
 - Use the PA2 demo to order a synthetic supplier link and explicitly reveal your own fulfilled order. The worker still replenishes a configurable fixed target and retries durable jobs.
 
-The PA3 customer assignment workflow and adaptive policies are planned for Tasks 2 and 3. The [architecture guides](docs/architecture/README.md) describe the implemented Django/DRF system. Demo links use `example.invalid`. Retain the enrolled passkey for each development account.
+Operators and Administrators can assign stock to customers and retrieve assigned codes. Adaptive policies are planned for Task 3. The [architecture guides](docs/architecture/README.md) describe the implemented Django/DRF system. Demo links use `example.invalid`. Retain the enrolled passkey for each development account.
 
 ## Prerequisites
 
@@ -90,6 +90,14 @@ npm --prefix frontend run build
 5. As the Viewer, select the same product and inspect the retained row. Only stock controls are available. A CSRF-authenticated POST to the import endpoint returns 403. The Administrator can change this account's role or disable it from **Staff access**.
 
 `make start` generates the inventory master key in the private `backend/.env` and prepares older PA2 environments before migration. Keep that file with your private backups. Restoring encrypted inventory requires the original key. [Key and upgrade details](docs/architecture/local-runtime.md#configuration-and-persistent-state)
+
+### Customer assignment walkthrough
+
+1. As an Operator or Administrator, select your target-zero workshop product under **Stock inventory** and import one fresh synthetic code.
+2. Under **Assign to customer**, expand **Create or edit a customer**. Leave email empty and choose **Save customer**. The dashboard selects the new customer ID. To add an email later, choose **Edit selected customer**.
+3. Choose **Assign one item**. Read the customer, product, item, staff and time in **Assignment history**. Choose **Reveal code** to verify delivery, then **Hide code**. The available count drops by one.
+4. Assign again with zero stock. The dashboard reports that stock is empty and the original history row remains. If a request was interrupted, choose **Retry same assignment** to recover its original result.
+5. Another Operator or Administrator can refresh shared history. The Viewer dashboard shows stock only. Existing personal orders remain under **PA2 demo orders**.
 
 ### Inventory walkthrough
 

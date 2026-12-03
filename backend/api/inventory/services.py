@@ -4,9 +4,9 @@ from datetime import timedelta
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from rest_framework.exceptions import APIException, NotFound
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied
 
-from api.models import AcquisitionJob, InventoryItem, MockProviderControl, Order, Product, User
+from api.models import AcquisitionJob, Customer, InventoryItem, MockProviderControl, Order, Product, User
 
 from .lifecycle import STATES
 from .protection import normalize_code, protect
@@ -32,7 +32,7 @@ def available_items(product):
 
 
 def fulfill_waiting(product):
-    """Caller holds the product row lock. All item assignment uses this function."""
+    """Caller holds the product row lock while fulfilling legacy self-orders."""
     while True:
         order = Order.objects.filter(product=product, status=Order.Status.PENDING).order_by("created_at", "id").first()
         if order is None:
@@ -71,8 +71,8 @@ def place_order(user, product_id, request_id):
     User.objects.select_for_update().get(pk=user.pk)
     existing = Order.objects.select_related("product", "item").filter(user=user, request_id=request_id).first()
     if existing is not None:
-        if existing.product_id != product_id:
-            raise InventoryError("request_conflict", "This request identifier already belongs to another product.")
+        if existing.customer_id is not None or existing.product_id != product_id:
+            raise InventoryError("request_conflict", "This request identifier already belongs to another operation or product.")
         return existing, False
     try:
         product = Product.objects.select_for_update().get(pk=product_id)
@@ -84,6 +84,31 @@ def place_order(user, product_id, request_id):
     order = Order.objects.select_related("product", "item").get(pk=order.pk)
     logger.info("order_created order_id=%s account_id=%s status=%s", order.pk, user.pk, order.status)
     return order, True
+
+
+@transaction.atomic
+def assign_item(user, product_id, customer_id, request_id):
+    staff = User.objects.select_for_update().get(pk=user.pk)
+    if not staff.is_active or staff.role not in (User.Role.OPERATOR, User.Role.ADMIN):
+        raise PermissionDenied()
+    existing = Order.objects.filter(user=staff, request_id=request_id).first()
+    if existing:
+        if (existing.product_id, existing.customer_id) != (product_id, customer_id):
+            raise InventoryError("request_conflict", "This request identifier already belongs to different inputs.")
+        return existing, False
+
+    customer = get_object_or_404(Customer, pk=customer_id)
+    product = get_object_or_404(Product.objects.select_for_update(), pk=product_id)
+    item = available_items(product).only("id", "state").first()
+    if item is None:
+        raise InventoryError("out_of_stock", "No items are available for this product.")
+    STATES[item.state].assign(item)
+    assignment = Order.objects.create(
+        user=staff, customer=customer, product=product, item=item, request_id=request_id,
+        status=Order.Status.FULFILLED, fulfilled_at=timezone.now(),
+    )
+    ensure_acquisition(product)
+    return assignment, True
 
 
 def claim_next():

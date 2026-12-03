@@ -162,6 +162,12 @@ class InventoryItem(models.Model):
         ]
 
 
+class Customer(models.Model):
+    email = models.EmailField(blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
 class Order(models.Model):
     class Status(models.TextChoices):
         PENDING = "pending"
@@ -169,6 +175,7 @@ class Order(models.Model):
 
     user = models.ForeignKey(User, on_delete=models.PROTECT, related_name="orders")
     product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="orders")
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="assignments", null=True, blank=True)
     request_id = models.UUIDField()
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
     item = models.OneToOneField(InventoryItem, on_delete=models.PROTECT, related_name="order", null=True, blank=True)
@@ -177,6 +184,10 @@ class Order(models.Model):
 
     class Meta:
         constraints = [
+            models.CheckConstraint(
+                condition=models.Q(customer__isnull=True) | models.Q(status="fulfilled"),
+                name="customer_assignment_fulfilled",
+            ),
             models.UniqueConstraint(fields=["user", "request_id"], name="unique_user_order_request"),
             models.CheckConstraint(
                 condition=(

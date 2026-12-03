@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from api.models import AcquisitionJob, InventoryItem, Order, Product
+from api.models import AcquisitionJob, Customer, InventoryItem, Order, Product
 from .services import ERROR_MESSAGES
 
 
@@ -66,3 +66,25 @@ class ItemSerializer(serializers.ModelSerializer):
 class ImportSerializer(serializers.Serializer):
     # Validate individual codes in the service so one bad row does not reject its neighbors.
     codes = serializers.ListField(allow_empty=False, max_length=100)
+
+
+class CustomerSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Customer
+        fields = ["id", "email", "created_at", "updated_at"]
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+
+class AssignItemSerializer(PlaceOrderSerializer):
+    customer_id = serializers.IntegerField(min_value=1)
+
+
+class AssignmentSerializer(serializers.ModelSerializer):
+    product_name = serializers.CharField(source="product.name", read_only=True)
+    staff_id = serializers.IntegerField(source="user_id", read_only=True)
+    staff_username = serializers.CharField(source="user.username", read_only=True)
+    assigned_at = serializers.DateTimeField(source="fulfilled_at", read_only=True)
+
+    class Meta:
+        model = Order
+        fields = ["id", "item_id", "product_id", "product_name", "customer_id", "staff_id", "staff_username", "assigned_at"]
