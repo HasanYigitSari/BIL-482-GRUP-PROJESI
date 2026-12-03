@@ -8,7 +8,7 @@ The [PA2 Software Design Document](../4_Software%20Design%20Document.md) is the 
 
 ## Current scope
 
-Administrators activate staff access and maintain products. Viewers inspect stock and Operators import or invalidate digital codes, maintain customers and assign available items. Authorized staff can retrieve a code from shared assignment history. The PA2 demo uses the same item State behavior for fulfilled orders. The worker replenishes toward a fixed target. [PA3 design and traceability](../5_Software%20Design%20Document.md)
+Administrators activate staff access and maintain products. Viewers inspect stock and Operators import or invalidate digital codes, maintain customers and assign available items. Authorized staff can retrieve a code from shared assignment history. The PA2 demo uses the same item State behavior for fulfilled orders. Administrators select a fixed or adaptive policy and supplier per product. The worker evaluates targets and retries durable acquisitions. [PA3 design and traceability](../5_Software%20Design%20Document.md)
 
 ## System map
 
@@ -19,7 +19,7 @@ flowchart LR
     V -->|Proxy /api/| D[Django / Uvicorn: 127.0.0.1:8000]
     D -->|ORM and database sessions| P[PostgreSQL: 127.0.0.1:5433]
     W[Python inventory worker] <-->|Jobs, stock and allocation| P
-    W --> M[Local mock provider: no network]
+    W --> M[Link and Voucher adapters to local simulators]
 ```
 
 The browser gets account and inventory data through Django. Django owns account access, passkey verification, order ownership and allocation. The worker shares Django's models/services and stores provider results before assignment. The passkey provider controls private keys; Django stores public keys. The Vite proxy keeps local browser requests on one origin, so no separate CORS setup is used.

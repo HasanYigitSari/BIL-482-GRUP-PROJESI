@@ -6,6 +6,7 @@ from . import views
 urlpatterns = [
     path("products/", views.ProductsView.as_view()),
     path("products/<int:pk>/", views.ProductDetailView.as_view()),
+    path("products/<int:pk>/policy/", views.PolicyView.as_view()),
     path("products/<int:pk>/items/", views.ItemsView.as_view()),
     path("products/<int:pk>/import/", views.ImportView.as_view()),
     path("products/<int:pk>/items/<int:item_id>/invalidate/", views.InvalidateView.as_view()),

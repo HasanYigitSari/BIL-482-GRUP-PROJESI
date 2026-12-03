@@ -2,6 +2,7 @@ from cryptography.fernet import InvalidToken
 from django.conf import settings
 from django.db.models import Count, Q
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework.permissions import IsAuthenticated, SAFE_METHODS
@@ -11,10 +12,10 @@ from rest_framework.views import APIView
 
 from api.permissions import AdministratorAccess, OperatorAccess
 from api.models import AcquisitionJob, Customer, InventoryItem, MockProviderControl, Order, Product
-from . import services
+from . import services, strategies
 from .protection import decrypt
 from .serializers import AssignmentSerializer, AssignItemSerializer, CustomerSerializer
-from .serializers import ProductEditSerializer, ItemSerializer, ImportSerializer
+from .serializers import PolicySerializer, ProductEditSerializer, ItemSerializer, ImportSerializer
 from .serializers import AcquisitionSerializer, DemoActionSerializer, OrderSerializer, PlaceOrderSerializer, ProductSerializer
 
 
@@ -99,7 +100,10 @@ def save_product(request, product=None):
     data.is_valid(raise_exception=True)
     try:
         with transaction.atomic():
-            saved = data.save(target_stock=0) if product is None else data.save()
+            if product is None:
+                saved = data.save(target_stock=0, max_stock=100, provider_product_ref=data.validated_data["code"])
+            else:
+                saved = data.save()
     except IntegrityError as exc:
         raise services.InventoryError("product_conflict", "This product code is already in use.") from exc
     return Response({"id": saved.pk, **data.data}, status=201 if product is None else 200)
@@ -198,3 +202,31 @@ class AssignmentCodeView(InventoryView):
         except InvalidToken as exc:
             raise services.InventoryError("code_unavailable", "The assigned code could not be retrieved.", 503) from exc
         return Response({"code": code})
+
+
+class PolicyView(InventoryView):
+    permission_classes = [AdministratorAccess]
+
+    def snapshot(self, product):
+        counts = strategies.demand(product, timezone.now())
+        return Response({
+            "policy": PolicySerializer(product).data,
+            "assignments_hour": counts["hour"], "assignments_day": counts["day"],
+            "resized_at": product.resized_at,
+        })
+
+    def get(self, request, pk):
+        return self.snapshot(get_object_or_404(Product, pk=pk))
+
+    @transaction.atomic
+    def post(self, request, pk):
+        data = PolicySerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        product = get_object_or_404(Product.objects.select_for_update(), pk=pk)
+        settings = data.validated_data
+        if product.strategy != settings["strategy"] or product.target_stock != settings["target_stock"]:
+            product.policy_started_at = timezone.now()
+        for field, value in settings.items():
+            setattr(product, field, value)
+        product.save(update_fields=[*settings, "policy_started_at"])
+        return self.snapshot(product)

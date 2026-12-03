@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from api.models import AcquisitionJob, Customer, InventoryItem, Order, Product
+from .providers import PROVIDERS
 from .services import ERROR_MESSAGES
 
 
@@ -88,3 +89,20 @@ class AssignmentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Order
         fields = ["id", "item_id", "product_id", "product_name", "customer_id", "staff_id", "staff_username", "assigned_at"]
+
+
+class PolicySerializer(serializers.Serializer):
+    strategy = serializers.ChoiceField(choices=Product.Strategy.choices)
+    provider_key = serializers.ChoiceField(choices=list(PROVIDERS))
+    min_stock = serializers.IntegerField(min_value=0, max_value=2147483647)
+    target_stock = serializers.IntegerField(min_value=0, max_value=2147483647)
+    max_stock = serializers.IntegerField(min_value=0, max_value=2147483647)
+
+    def validate(self, attrs):
+        if self.initial_data.keys() - self.fields.keys():
+            raise serializers.ValidationError("Unsupported policy parameter.")
+        if not attrs["min_stock"] <= attrs["target_stock"] <= attrs["max_stock"]:
+            raise serializers.ValidationError("The target must be between the minimum and maximum.")
+        if attrs["strategy"] == Product.Strategy.ADAPTIVE and attrs["min_stock"] == 0:
+            raise serializers.ValidationError("Adaptive stock requires a positive minimum.")
+        return attrs

@@ -101,9 +101,27 @@ class RateLimitBucket(models.Model):
 class Product(models.Model):
     code = models.SlugField(unique=True)
     name = models.CharField(max_length=120)
+    class Strategy(models.TextChoices):
+        FIXED = "fixed"
+        ADAPTIVE = "adaptive"
+
+    strategy = models.CharField(max_length=8, choices=Strategy.choices, default=Strategy.FIXED)
+    min_stock = models.PositiveIntegerField(default=0)
     target_stock = models.PositiveIntegerField(default=3)
+    max_stock = models.PositiveIntegerField(default=2147483647)
+    policy_started_at = models.DateTimeField(default=timezone.now)
+    resized_at = models.DateTimeField(null=True)
     provider_key = models.CharField(max_length=50, default="mock")
     provider_product_ref = models.CharField(max_length=120, default="demo-link")
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(min_stock__lte=models.F("target_stock"), target_stock__lte=models.F("max_stock"))
+                & (models.Q(strategy="fixed") | models.Q(strategy="adaptive", min_stock__gte=1)),
+                name="valid_product_policy",
+            ),
+        ]
 
 
 class AcquisitionJob(models.Model):
@@ -197,7 +215,11 @@ class Order(models.Model):
                 name="consistent_order_fulfillment",
             ),
         ]
-        indexes = [models.Index(fields=["product", "status", "created_at", "id"], name="pending_order_fifo")]
+        indexes = [
+            models.Index(fields=["product", "status", "created_at", "id"], name="pending_order_fifo"),
+            models.Index(fields=["product", "fulfilled_at"], condition=models.Q(customer__isnull=False),
+                         name="customer_demand_window"),
+        ]
 
 
 class MockProviderControl(models.Model):

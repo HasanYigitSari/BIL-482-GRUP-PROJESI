@@ -1,11 +1,11 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 
 import { useLocale } from '../lib/i18n';
 import { changeDemo, inventoryError, type DemoAction, type DemoState } from '../lib/inventory';
 
 export default function InventoryDemo({ state, onUpdated }: { state: DemoState; onUpdated: () => void }) {
-  const product = state.products[0];
-  const [target, setTarget] = useState<string | null>(null);
+  const [selection, setSelection] = useState(0);
+  const product = state.products.find(p => p.id === selection) ?? state.products[0];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const { locale } = useLocale();
@@ -14,24 +14,18 @@ export default function InventoryDemo({ state, onUpdated }: { state: DemoState; 
   if (!product) return null;
   const job = product.acquisition;
 
-  async function act(action: DemoAction, value?: number) {
+  async function act(action: DemoAction) {
     if (busy) return;
     setBusy(true);
     setError('');
     try {
-      await changeDemo(product.id, action, value);
-      if (action === 'set_target') setTarget(null);
+      await changeDemo(product.id, action);
       onUpdated();
     } catch (cause) {
       setError(inventoryError(cause));
     } finally {
       setBusy(false);
     }
-  }
-
-  function updateTarget(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    void act('set_target', Number(target ?? product.target_stock));
   }
 
   const jobStateLabel = job
@@ -65,12 +59,18 @@ export default function InventoryDemo({ state, onUpdated }: { state: DemoState; 
         </div>
         <span className="summary-subtitle">
           {isTr
-            ? 'Stok ve tedarik kontrolleri (Stock & supply controls) — Tüm yerel hesaplar arasında paylaşılır ve yalnızca sahte tedarikçiyi (mock provider) etkiler.'
-            : 'Stock & supply controls — Shared across local accounts. These controls only affect the mock provider.'}
+            ? 'Duraklatma ve hata ayarları tüm ürünler ve her iki tedarikçi için geçerlidir. Hedefi Stok yönetimi bölümünde değiştirin.'
+            : 'Pause and fail-next apply to all products and both simulators. Change the target under Stock inventory.'}
         </span>
       </summary>
 
       <div className="demo-body">
+        <label className="supply-selection">{isTr ? 'Tedarik ürünü' : 'Supply product'}
+          <select aria-label={isTr ? 'Tedarik ürünü' : 'Supply product'} disabled={busy} value={product.id}
+            onChange={event => { setSelection(Number(event.target.value)); setError(''); }}>
+            {state.products.map(p => <option key={p.id} value={p.id}>{p.name} (#{p.id})</option>)}
+          </select>
+        </label>
         <dl className="inventory-counts">
           <div className="count-box">
             <dt>{isTr ? 'Hazır (Available)' : 'Available'}</dt>
@@ -173,32 +173,6 @@ export default function InventoryDemo({ state, onUpdated }: { state: DemoState; 
           </p>
         </div>
 
-        <form className="inventory-target" onSubmit={updateTarget}>
-          <label htmlFor="stock-target">
-            {isTr ? 'Hedef Hazır Stok Seviyesi (Available stock target)' : 'Available stock target'}
-          </label>
-          <div className="target-input-row">
-            <input
-              id="stock-target"
-              type="number"
-              min="0"
-              max="2147483647"
-              step="1"
-              required
-              value={target ?? product.target_stock}
-              onChange={(event) => setTarget(event.target.value)}
-              disabled={busy}
-            />
-            <button className="button secondary compact" disabled={busy} type="submit">
-              {isTr ? 'Hedefi Kaydet (Save target)' : 'Save target'}
-            </button>
-          </div>
-          <p className="inventory-hint">
-            {isTr
-              ? 'Bekleyen müşteri siparişleri her zaman önceliklidir. Hedefi düşürmek mevcut envanterdeki ürünleri silmez; hedef 0 olsa bile bekleyen talep varsa tedarik tetiklenir.'
-              : 'Pending orders get priority. Lowering the target keeps items already acquired; even at target 0, pending demand still triggers acquisition.'}
-          </p>
-        </form>
       </div>
     </details>
   );
