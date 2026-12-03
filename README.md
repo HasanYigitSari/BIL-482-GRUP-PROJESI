@@ -81,6 +81,10 @@ npm --prefix frontend run typecheck
 npm --prefix frontend run build
 ```
 
+### PA3 demo revision
+
+Check `git rev-parse HEAD` and record it with the walkthrough results. The integrated checks used application commit `8858fa0`. Run the three walkthroughs below in order. For AT-15, two members must each follow setup on their own computer and record the revision, environment, date, import and assignment results, and any corrections. Use synthetic data and keep revealed codes out of screenshots.
+
 ### Staff enrollment and Task 1 walkthrough
 
 1. After `make start`, open [Register a passkey](http://localhost:5173/signup), enter your username (for example `omer_admin`) and approve your device prompt.
@@ -133,7 +137,7 @@ The numbered course documents are in `docs/`, assignment briefs and policies are
 | [Project plan](docs/2_Project%20Plan%20Document.md) | Course delivery plan and responsibilities. |
 | [Software requirements](docs/3_Software%20Requirements%20Specification%20Document.md) | Requirements, use cases, and associated diagrams. |
 | [Software design document](docs/4_Software%20Design%20Document.md) | PA2 draft for UC-04, including current design, remaining requirements, traceability, and an embedded document task matrix. |
-| [PA3 design document](docs/5_Software%20Design%20Document.md) | Staff permissions, protected inventory, migration, verification and work planned for the remaining use cases. |
+| [PA3 design document](docs/5_Software%20Design%20Document.md) | Version 0.6 covers UC-01–04. See the [PDF](docs/pa3/PA3%20Software%20Design%20Document.pdf), [editable DOCX](docs/pa3/PA3%20Software%20Design%20Document.docx), [Excel report](docs/pa3/PA3%20Acceptance%20Results.xlsx) and [benchmark samples](docs/pa3/AT-14.csv). |
 | [PA1 assignment brief](docs/assignments/Project_Assignment_1.pdf) | Original planning and requirements assignment. |
 | [PA2 assignment brief](docs/assignments/Project_Assignment_2.pdf) | Selected use case implementation and software design deliverables. |
 | [Assignment policy](docs/assignments/assignment-policy.md) | Group contributions and evaluation requirements. |

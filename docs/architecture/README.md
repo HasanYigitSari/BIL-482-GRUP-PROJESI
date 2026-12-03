@@ -4,7 +4,7 @@ This directory documents the **implemented system** in BIL-482-GRUP-PROJESI. Sta
 
 The [project README](../../README.md#documentation) links the existing course definition, plan, and requirements, along with the imported exploratory notes and implementation plan. Those documents describe broader goals and earlier design proposals. These architecture guides describe the current Django prototype.
 
-The [PA2 Software Design Document](../4_Software%20Design%20Document.md) is the course submission draft for UC-04, with brief descriptions for diagrams the team will prepare. It follows the assignment outline, describes the current implementation, and marks the remaining pattern and requirements work. The [initial implementation plan](1_initial-setup-plan.md) in this directory is historical planning, not a current behavior reference.
+The [PA2 Software Design Document](../4_Software%20Design%20Document.md) records the historical UC-04 prototype. The [PA3 design](../5_Software%20Design%20Document.md) describes all four current workflows and maps each change to its implementation and verification revisions. The [initial implementation plan](1_initial-setup-plan.md) in this directory is historical planning, not a current behavior reference.
 
 ## Current scope
 
