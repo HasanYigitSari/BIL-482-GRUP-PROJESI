@@ -190,7 +190,7 @@ An Administrator can POST `{"strategy":"adaptive","provider_key":"voucher","min_
 
 ## 12. Performance considerations
 
-NFR-P01 targets inventory-read p95 below 50 ms and in-stock assignment p99 below 150 ms at 50 requests per second with 1,000 items. AT-14 will measure these values. AT-18 checks that stock reads and an in-stock assignment finish while a supplier response is delayed. Results are pending.
+NFR-P01 targets inventory-read p95 below 50 ms and in-stock assignment p99 below 150 ms at 50 requests per second with 1,000 items. AT-14 will measure these values. AT-18 checks that stock reads and an in-stock assignment finish while a supplier response is delayed. In the Task 3 check, a catalog read and assignment finished in 5.53 ms combined while the two-second Voucher call was still running. This single Django client observation establishes ordering. The AT-14 load test is pending.
 
 ## 13. Error handling and logging
 
@@ -198,7 +198,7 @@ A batch import should identify rejected entries while retaining accepted items. 
 
 ## 14. Design for testability
 
-Use synthetic codes, known starting stock, distinct staff roles and controlled supplier responses. For AT-03, pause replenishment, start with ten items and issue twenty simultaneous requests. For AT-16, save a valid policy, attempt an invalid update and inspect the next evaluation. Record the environment, executor, execution time, expected and actual results, status, logs and notes in the Excel test report. Appendix B records Task 1 and Task 2 results. Integrated PA3 execution remains scheduled for Task 4.
+Use synthetic codes, known starting stock, distinct staff roles and controlled supplier responses. For AT-03, pause replenishment, start with ten items and issue twenty simultaneous requests. For AT-16, save a valid policy, attempt an invalid update and inspect the next evaluation. Record the environment, executor, execution time, expected and actual results, status, logs and notes in the Excel test report. Appendix B records Tasks 1–3. Integrated PA3 execution remains scheduled for Task 4.
 
 ## 15. Deployment and installation design
 
@@ -212,18 +212,18 @@ The current local demo uses `make start` and `make stop`. The worker shares the 
 | PA3 0.2 | 2 December 2026 | Implemented FR-01–06, retained PA2 history, and recorded Task 1 verification. | Local verification |
 | PA3 0.3 | 2 December 2026 | Changed enrollment to username and passkey. Staff activation grants access after registration. | Local verification |
 | PA3 0.4 | 2 December 2026 | Added the UC-02 data model, assignment sequence, API, dashboard and verification. | Local verification |
-| PA3 0.5 | 3 December 2026 | Added per-product strategies, two simulator adapters and worker flow. | Local review |
+| PA3 0.5 | 3 December 2026 | Added per-product strategies, two simulator adapters and worker flow and acceptance evidence. | Local verification |
 
 ## 17. Open issues
 
 | PA2 issue | PA3 decision or evidence needed |
 | --- | --- |
 | SDD-01 | Resolved in §8 and the repository SRS §10.4. Only successful customer assignments count. |
-| SDD-02 | Demonstrate both supplier adapters with failure and replay. |
-| SDD-03 | Confirmed encryption, retained duplicates and replay on the current supplier. Repeat integration checks with both Task 3 adapters. |
+| SDD-02 | Both suppliers recovered on attempt two with the original job and supplier after a settings change. See AT-07/09. |
+| SDD-03 | Both suppliers passed protected storage, replay and cross-product duplicate checks in AT-13. |
 | SDD-04 | Task 1 retains Django/DRF for its established session, ORM and transaction boundaries. Staff roles are implemented. Task 2 implements customer assignment and immediate empty-stock rejection on the same stack. |
 | SDD-05 | Record AT-14 and AT-18 results on the demo commit. |
-| SDD-06 | Link each implemented pattern to its source symbols, rationale and executed acceptance checks. |
+| SDD-06 | Sections 8 and 9 and Appendix B map all three patterns to source and checks. Add the Task 3 permalink after publication. |
 
 ## Appendix A — Task matrices
 
@@ -232,14 +232,14 @@ The current local demo uses `make start` and `make stop`. The worker shares the 
 | PA3 document task | Sections | Actual contributor and evidence |
 | --- | --- | --- |
 | Describe the implemented workflows, diagrams and interfaces | §§1–11 | Ömer, Tasks 1–3 including the UC-03 policy and worker figure. |
-| Record measured results, deployment and open issues | §§12–17 | Ömer, Tasks 1 and 2. Integrated checks pending. |
-| Reconcile workload and requirement-to-test mappings | Appendices A–B | Ömer, Tasks 1 and 2. |
+| Record measured results, deployment and open issues | §§12–17 | Ömer, Tasks 1–3. Integrated checks pending. |
+| Reconcile workload and requirement-to-test mappings | Appendices A–B | Ömer, Tasks 1–3. |
 
 Record document-specific contributions here. The [PA3 task matrix](TASK_MATRIX.md) records assignment-wide contributions.
 
 ## Appendix B — Requirements and test traceability
 
-The submission workbook **PA3 Acceptance Results.xlsx** records the tested revision in each row. Sheet **Task 1** covers inventory access and imports. Sheet **Task 2** covers customer assignment at local revision `47a0878f295f` on 2 December 2026.
+The submission workbook **PA3 Acceptance Results.xlsx** records the tested revision in each row. Sheet **Task 1** covers inventory access and imports. Sheet **Task 2** covers customer assignment at local revision `47a0878f295f` on 2 December 2026. Sheet **Task 3** covers local revision `3f9db862c77d` on 3 December 2026. Codex ran the Django client and shell checks against a fresh PostgreSQL 17.11 cluster with the worker running. Chrome 158 used a temporary profile and virtual passkey.
 
 | Requirement | Implemented symbol | Check and observation |
 | --- | --- | --- |
@@ -257,8 +257,8 @@ The submission workbook **PA3 Acceptance Results.xlsx** records the tested revis
 | --- | --- | --- | --- | --- |
 | UC-01 · State | FR-03–06 | `InventoryItem`, `available_items`, `complete_acquisition` | AT-01, AT-04, AT-10, AT-12, AT-13, AT-19 | Task 1 evidence above. Integrated checks pending. |
 | UC-02 · State | FR-07–11 | `Order`, `assign_item`, `Available.assign` | AT-02, AT-03, AT-04, AT-05, AT-08, AT-10, AT-11, AT-19 | Task 2 evidence above and workbook rows AT-02/03/04/08/11/19. Integrated walkthrough remains under Task 4. |
-| UC-03 · Strategy | FR-12, FR-13, FR-16 | `PolicyView`, `FixedTarget`, `DemandAdaptive`, `claim_next` | AT-05, AT-06, AT-16 | Pending |
-| UC-04 integration · Adapter and Strategy | FR-04, FR-13–16 | `LinkAdapter`, `VoucherAdapter`, `store_code`, `AcquisitionJob` | AT-01, AT-06, AT-07, AT-09, AT-13, AT-18 | Pending |
-| Staff access and operational checks | FR-01–02, NFR-S01–02, NFR-P01–02, NFR-PT01 | Passkey sessions, PostgreSQL and lifecycle scripts | AT-04, AT-05, AT-14, AT-15, AT-17, AT-18 | Task 1 role checks above. Remaining operational checks pending. |
+| UC-03 · Strategy | FR-12, FR-13, FR-16 | `PolicyView`, `FixedTarget`, `DemandAdaptive`, `claim_next` | AT-05, AT-06, AT-16 | Task 3 rows 9–14, 19–20. Unauthorized requests and eight invalid changes were rejected. The burst hit the cap at 16. Synthetic timestamps exercised 48-hour reductions from 9 to 4 to 3. Lowering targets retained items and assignments. |
+| UC-04 integration · Adapter and Strategy | FR-04, FR-13–16 | `LinkAdapter`, `VoucherAdapter`, `store_code`, `AcquisitionJob` | AT-01, AT-06, AT-07, AT-09, AT-13, AT-18 | Task 1 imports and Task 3 rows 11–20. Each supplier failed without adding stock, recovered once and ignored completed-job replay. See §12 for delayed supply. |
+| Staff access and operational checks | FR-01–02, NFR-S01–02, NFR-P01–02, NFR-PT01 | Passkey sessions, PostgreSQL and lifecycle scripts | AT-04, AT-05, AT-14, AT-15, AT-17, AT-18 | Tasks 1–3 cover role checks and delayed supply. Integrated checks remain under Task 4. |
 
 [PA1 project plan and acceptance tests](2_Project%20Plan%20Document.md) · [Software requirements and traceability](3_Software%20Requirements%20Specification%20Document.md) · [PA2 software design draft](4_Software%20Design%20Document.md)
