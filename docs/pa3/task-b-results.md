@@ -1,6 +1,7 @@
 # PA3 Task B — Supplier Identity During Retry (`#12`)
 
 - **Executor:** Hasan Yiğit Sarı (`231101050`)
+- **Tested SHA:** `bc9d8c1`
 - **Date / Time:** 2026-12-04 22:10 +03:00
 - **Environment:** GitHub Codespaces (`Ubuntu 24.04`, Python 3.12 / Django REST Framework, React / Vite)
 - **Verification checks:**
