@@ -34,7 +34,8 @@ class AcquisitionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = AcquisitionJob
-        fields = ["state", "attempts", "retry_at", "error_code", "message", "updated_at"]
+        fields = ["state", "provider_key", "attempts", "retry_at", "error_code", "message", "updated_at"]
+        read_only_fields = ["provider_key"]
 
     def get_message(self, job):
         return ERROR_MESSAGES.get(job.error_code, "")
