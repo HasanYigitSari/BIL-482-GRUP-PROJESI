@@ -28,14 +28,22 @@ export default function InventoryDemo({ state, onUpdated }: { state: DemoState; 
     }
   }
 
+  const supplierLabel = job
+    ? job.provider_key === 'mock'
+      ? (isTr ? 'Bağlantı (Link)' : 'Link')
+      : job.provider_key === 'voucher'
+        ? (isTr ? 'Kupon (Voucher)' : 'Voucher')
+        : job.provider_key
+    : null;
+
   const jobStateLabel = job
     ? job.state === 'running'
-      ? (isTr ? 'Çalışıyor (running)' : 'running')
+      ? (isTr ? `Çalışıyor (running) · ${supplierLabel}` : `running · ${supplierLabel}`)
       : job.state === 'queued'
-        ? (isTr ? 'Sırada (queued)' : 'queued')
+        ? (isTr ? `Sırada (queued) · ${supplierLabel}` : `queued · ${supplierLabel}`)
         : job.state === 'retry'
-          ? (isTr ? 'Yeniden Denenecek (retry)' : 'retry')
-          : (isTr ? 'Engellendi (blocked)' : 'blocked')
+          ? (isTr ? `Yeniden Denenecek (retry) · ${supplierLabel}` : `retry · ${supplierLabel}`)
+          : (isTr ? `Engellendi (blocked) · ${supplierLabel}` : `blocked · ${supplierLabel}`)
     : (isTr ? 'Hedef Tamamlandı (idle)' : 'idle');
 
   return (
@@ -104,8 +112,8 @@ export default function InventoryDemo({ state, onUpdated }: { state: DemoState; 
           <p>
             {job
               ? (isTr
-                  ? `Tedarik Görevi (Acquisition): ${job.state} · ${job.attempts} deneme (${job.attempts} attempt${job.attempts === 1 ? '' : 's'})`
-                  : `Acquisition: ${job.state} · ${job.attempts} attempt${job.attempts === 1 ? '' : 's'}`)
+                  ? `Tedarik Görevi (Acquisition): ${job.state} · Tedarikçi: ${supplierLabel} · ${job.attempts} deneme (${job.attempts} attempt${job.attempts === 1 ? '' : 's'})`
+                  : `Acquisition: ${job.state} · Supplier: ${supplierLabel} · ${job.attempts} attempt${job.attempts === 1 ? '' : 's'}`)
               : (isTr
                   ? 'Stok hedefi karşılandı. Bekleyen tedarik görevi yok. (Stock target met. No acquisition waiting.)'
                   : 'Stock target met. No acquisition waiting.')}

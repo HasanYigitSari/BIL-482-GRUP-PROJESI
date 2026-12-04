@@ -18,7 +18,7 @@ Application revision `8858fa0`. Verification records and dashboard captures `104
 | --- | --- | --- |
 | Ömer Kılınç | 261111011 | PA3 implementation, revised design, figures and evidence, prepared with Codex. |
 | Deren Berk | 221101068 | PA2 dashboard design and workflow descriptions. PA3 import review pending. |
-| Hasan Yiğit Sarı | 231101050 | PA2 architecture and data diagrams. PA3 supplier status work pending. |
+| Hasan Yiğit Sarı | 231101050 | PA2 architecture and data diagrams; PA3 Task B supplier status display during retry (`provider_key` on `AcquisitionSerializer` and `InventoryDemo`). |
 
 ### Reading guide
 
@@ -148,7 +148,7 @@ A Link request sends a SKU and UUID string to issue_link. A Voucher request send
 
 claim_next rotates between products so a large target cannot monopolize the worker. It marks one job running and commits. A temporary error adds no stock. Retries wait 5, 10, 20, 40 and then 60 seconds, capped at 60. A permanent error blocks the job until an Administrator retries it.
 
-After restart, a running job uses the same UUID and supplier. complete_acquisition stores the protected item, marks success and serves waiting PA2 orders in one transaction. Replaying a completed job returns without another insert.
+After restart, a running job uses the same UUID and supplier (`mock` → `Link`, `voucher` → `Voucher`). For example, a `Link` job failing on attempt 1 displays `retry · Link` even if the product policy switches to `Voucher`, and a `Voucher` job displays `retry · Voucher` if switched to `Link`. complete_acquisition stores the protected item, marks success and serves waiting PA2 orders in one transaction. Replaying a completed job returns without another insert.
 
 Durable worker [09a14a4](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/09a14a41e297807d8721fedaa1bf6a491f8569c3). Both adapters and shared storage `3f9db86`. Recovery evidence `9052abe`, Task 3 rows 15–18.
 
@@ -187,7 +187,7 @@ Figure 6. The batch contained one valid entry, a duplicate and an invalid entry.
 
 Figure 7. The resulting assignment links customer 1 to item 4. The code remains hidden.
 
-The Viewer sees quantities and item metadata. The Administrator also sees product editing, staff activation and a replenishment policy for the selected product. Under PA2 demo orders, the simulation lets an Administrator inspect a job, pause both suppliers or fail the next attempt.
+The Viewer sees quantities and item metadata. The Administrator also sees product editing, staff activation and a replenishment policy for the selected product. Under PA2 demo orders, the simulation lets an Administrator inspect a job’s state, recorded supplier (`Link` or `Voucher`), attempt count and next retry time, pause both suppliers or fail the next attempt.
 
 Stock screen [e8d160c](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/e8d160c7fb2a67cf1301ec3bed7fa3232f6f3823). Assignment screen [59c534c](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/59c534caae7a2b66128f3f17b177c75a26631819). Picker label [47a0878](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/47a0878f295f01e4b722f78cbc4b0882b58f71d9). Captures from `8858fa0` in `104c8cd`, Task 4 row 10.
 
@@ -205,7 +205,7 @@ The browser uses /api/v1/ with a Django session and CSRF token for writes. Inven
 
 ### Protecting an edit from a concurrent change
 
-Copy the last GET policy into expected_policy. Send strategy, provider_key, min_stock, target_stock and max_stock as the replacement. PolicyView locks the product and compares the five editable values. A mismatch returns 409 policy_conflict. The editor reloads and asks the Administrator to review the settings.
+Demo acquisition responses (`GET/POST /api/v1/demo/inventory/`) include the job's snapshotted `provider_key` (`mock` or `voucher`) alongside `state`, `attempts`, and `retry_at` without exposing URLs or UUIDs. Copy the last GET policy into expected_policy. Send strategy, provider_key, min_stock, target_stock and max_stock as the replacement. PolicyView locks the product and compares the five editable values. A mismatch returns 409 policy_conflict. The editor reloads and asks the Administrator to review the settings.
 
 ![Figure 8. Eleven assignments raised the target from 10 to 20 while a supplier edit was open.](pa3/figures/conflict.png)
 
@@ -238,7 +238,7 @@ In AT-18 a read and an assignment took 5.53 ms together while the Voucher job wa
 
 Supplier failures expose fixed error codes and job IDs. A failed code reveal returns 503 and preserves the assignment. Invalid policies return 400. A conflicting save returns 409. Neither changes the saved policy.
 
-The temporary run logs contained none of the checked synthetic item values or generated key values. Staff passwords are unusable. Private passkey material stays with the authenticator.
+The temporary run logs and `AcquisitionSerializer` responses contained none of the checked synthetic item values, URLs, provider references, request UUIDs, or generated key values (`AT-07` `Link` retry and `AT-09` `Voucher` retry verified in `docs/pa3/task-b-results.md`). Staff passwords are unusable. Private passkey material stays with the authenticator.
 
 Recovery [09a14a4](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/09a14a41e297807d8721fedaa1bf6a491f8569c3) and `3f9db86`. Reveal [6482e2e](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/6482e2e3664ce89021153cc26bfbec11ffaba71c). Conflict `8858fa0`. Task 4 rows 14–16.
 
@@ -301,7 +301,7 @@ Record two members’ independent setup runs for AT-15. Add the team’s import 
 | --- | --- | --- |
 | Ömer Kılınç | PA3 §§1–17, Figures 1–8, both appendices and verification, with Codex. PA2 service and worker design. | Register below |
 | Deren Berk | PA2 interface and walkthrough. PA3 import totals, rejected-row filter and independent setup are planned. | PA2 [d117699](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/d11769911115db4af8f25a36a14d8f83faeee271) |
-| Hasan Yiğit Sarı | PA2 architecture, model and provider diagrams. PA3 display of the supplier recorded on each job is planned. | PA2 [fc1539a](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/fc1539a0d01eee001e3c705e1ac6488b00883246) |
+| Hasan Yiğit Sarı | PA2 architecture, model and provider diagrams; PA3 Task B supplier display during retry and `AT-07` / `AT-09` verification. | PA2 [fc1539a](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/fc1539a0d01eee001e3c705e1ac6488b00883246), [task-b-results.md](pa3/task-b-results.md) (`#12`) |
 
 ### Commit register
 
@@ -350,7 +350,7 @@ UC-01 uses CMP-01, 02, 03 and 08. UC-02 also uses CMP-04. Role checks apply to a
 | --- | --- | --- |
 | FR-12 | PolicyView, PolicySerializer and StockPolicy. `3f9db86`, `8858fa0` | AT-05, AT-16. T3 r9–10, r19. T4 r11–12. A conflicting edit cannot replace an active policy. |
 | FR-13 | demand, evaluate, FixedTarget and DemandAdaptive. `3f9db86` | AT-06, AT-16. T3 r11–13, r20. T4 r11. Boundaries, cooldown and idle reduction. |
-| FR-14–15, NFR-R02 | LinkAdapter, VoucherAdapter, store_code and complete_acquisition. [09a14a4](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/09a14a41e297807d8721fedaa1bf6a491f8569c3), `3f9db86` | AT-07, AT-09, AT-13. T3 r15–17, r20. Two distinct contracts, one delivery per job. |
+| FR-14–15, NFR-R02 | LinkAdapter, VoucherAdapter, store_code, complete_acquisition, AcquisitionSerializer.provider_key and InventoryDemo. [09a14a4](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/09a14a41e297807d8721fedaa1bf6a491f8569c3), `3f9db86`, `bc9d8c1` | AT-07, AT-09, AT-13. T3 r15–17, r20 and [task-b-results.md](pa3/task-b-results.md). Two distinct contracts, supplier identity preserved across retries. |
 | FR-16 | PolicyView and claim_next. `3f9db86` | AT-06, AT-16. T3 r13–14. Lowering the target retained items and orders. |
 | NFR-U01 | StaffInventory and CustomerAssignments. [e8d160c](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/e8d160c7fb2a67cf1301ec3bed7fa3232f6f3823), [59c534c](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/59c534caae7a2b66128f3f17b177c75a26631819), [47a0878](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/47a0878f295f01e4b722f78cbc4b0882b58f71d9) | AT-10. T4 r10. Operator walkthrough and restricted Viewer action. |
 | NFR-P01 | ProductsView and assign_item. [e8d160c](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/e8d160c7fb2a67cf1301ec3bed7fa3232f6f3823), [6482e2e](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/6482e2e3664ce89021153cc26bfbec11ffaba71c) | AT-14. T4 r13. Per-request samples in AT-14.csv, `104c8cd`. |
