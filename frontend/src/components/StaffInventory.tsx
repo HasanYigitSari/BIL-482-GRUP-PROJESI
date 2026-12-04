@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import StockPolicy from './StockPolicy';
 import CustomerAssignments from './CustomerAssignments';
 import { api } from '../lib/api';
 import type { Role } from '../lib/auth';
@@ -52,6 +53,7 @@ export default function StaffInventory({ role, userId }: { role: Role; userId: n
         <div><dt>{tr ? 'Atanmış' : 'Assigned'}</dt><dd>{selected.assigned_count}</dd></div>
         <div><dt>{tr ? 'Geçersiz' : 'Invalidated'}</dt><dd>{selected.invalidated_count}</dd></div>
       </dl>
+      {role === 'administrator' && <StockPolicy key={`policy-${selected.id}`} productId={selected.id} />}
       <StockItems key={selected.id} product={selected} canEdit={role !== 'viewer'} refresh={refresh} />
     </>}
     {role === 'administrator' && <ProductForm key={selected?.id} selected={selected}

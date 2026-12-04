@@ -1593,7 +1593,10 @@ input:disabled {
 .staff-panel label { display: grid; gap: .4rem; }
 .staff-panel form, .staff-panel fieldset { display: grid; gap: .75rem; }
 .staff-panel fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
-.staff-panel select, .staff-panel textarea {
+.policy-limits { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .75rem; }
+.policy-limits input { min-width: 0; width: 100%; }
+.supply-selection { display: grid; gap: .4rem; }
+.supply-selection select, .staff-panel select, .staff-panel textarea {
   font: inherit; color: var(--text-primary); background: var(--bg-input);
   border: 1px solid var(--border-highlight); border-radius: .5rem; padding: .6rem;
   width: 100%; min-width: 0;

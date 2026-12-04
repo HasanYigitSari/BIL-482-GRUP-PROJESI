@@ -1,13 +1,15 @@
 import logging
 from datetime import timedelta
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied
 
 from api.models import AcquisitionJob, Customer, InventoryItem, MockProviderControl, Order, Product, User
 
+from . import strategies
+from .providers import PROVIDERS
 from .lifecycle import STATES
 from .protection import normalize_code, protect
 
@@ -111,12 +113,15 @@ def assign_item(user, product_id, customer_id, request_id):
     return assignment, True
 
 
-def claim_next():
+def claim_next(after_product_id=0):
     """Only the advisory-lock-owning worker may claim jobs. No provider call here."""
-    for product_id in Product.objects.order_by("id").values_list("id", flat=True):
+    ids = list(Product.objects.order_by("id").values_list("id", flat=True))
+    # Rotate after each claim so a large buffer cannot starve other products.
+    for product_id in sorted(ids, key=lambda pk: pk <= after_product_id):
         with transaction.atomic():
             product = Product.objects.select_for_update().get(pk=product_id)
             fulfill_waiting(product)
+            strategies.evaluate(product, available_items(product).count())
             job = ensure_acquisition(product)
             if job is None or job.state == AcquisitionJob.State.BLOCKED:
                 continue
@@ -125,7 +130,7 @@ def claim_next():
             if job.retry_at and job.retry_at > timezone.now():
                 continue
             fail = False
-            if job.provider_key == "mock":
+            if job.provider_key in PROVIDERS:
                 control = MockProviderControl.objects.select_for_update().get(pk=1)
                 if control.paused:
                     continue
@@ -152,10 +157,8 @@ def complete_acquisition(job_id, result):
     if job.state != AcquisitionJob.State.RUNNING:
         raise RuntimeError("Acquisition was not running.")
     # Item storage, assignment, completion and the next intent commit together.
-    InventoryItem.objects.create(
-        product=product, acquisition=job, provider_key=job.provider_key,
-        provider_reference=result.reference, **protect(result.url),
-    )
+    if not store_code(product, result.url, job=job, reference=result.reference):
+        raise IntegrityError("Duplicate supplier code.")
     job.state = AcquisitionJob.State.SUCCEEDED
     job.error_code = ""
     job.retry_at = None
@@ -181,15 +184,12 @@ def fail_acquisition(job_id, code, *, temporary=False):
 
 
 @transaction.atomic
-def update_demo(product_id, action, target_stock=None):
+def update_demo(product_id, action):
     try:
         product = Product.objects.select_for_update().get(pk=product_id)
     except Product.DoesNotExist as exc:
         raise NotFound("Product not found.") from exc
-    if action == "set_target":
-        product.target_stock = target_stock
-        product.save(update_fields=["target_stock"])
-    elif action == "retry":
+    if action == "retry":
         job = AcquisitionJob.objects.filter(product=product, state=AcquisitionJob.State.BLOCKED).first()
         if job is None:
             raise InventoryError("nothing_blocked", "There is no blocked acquisition to retry.")
@@ -209,20 +209,26 @@ def update_demo(product_id, action, target_stock=None):
     logger.info("demo_control_changed product_id=%s action=%s", product.pk, action)
 
 
+def store_code(product, value, *, job=None, reference=None):
+    protected = protect(normalize_code(value))
+    _, created = InventoryItem.objects.get_or_create(
+        fingerprint=protected["fingerprint"],
+        defaults={
+            "ciphertext": protected["ciphertext"], "product": product, "acquisition": job,
+            "provider_key": job.provider_key if job else "manual", "provider_reference": reference,
+        },
+    )
+    return created
+
+
 def import_codes(product, codes):
     outcomes = []
     for row, value in enumerate(codes, start=1):
         try:
-            code = normalize_code(value)
+            created = store_code(product, value)
         except ValueError:
             outcomes.append({"row": row, "status": "invalid"})
             continue
-        protected = protect(code)
-        # Each insert commits separately. A concurrent import on any product shares the unique index.
-        _, created = InventoryItem.objects.get_or_create(
-            fingerprint=protected["fingerprint"],
-            defaults={"ciphertext": protected["ciphertext"], "product": product, "provider_key": "manual"},
-        )
         outcomes.append({"row": row, "status": "accepted" if created else "duplicate"})
     return outcomes
 

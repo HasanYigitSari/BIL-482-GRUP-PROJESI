@@ -1,4 +1,4 @@
-"""Provider boundary. The mock is local and repeatable; no HTTP requests are made."""
+"""Provider boundary. Both simulators are local and repeatable."""
 from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
@@ -26,17 +26,54 @@ class Provider(Protocol):
     def acquire(self, product_reference: str, request_id: UUID, *, fail: bool = False) -> ProviderItem: ...
 
 
-class MockProvider:
+def issue_link(sku, token, *, fail):
+    """Link supplier returns a pair and signals failure with exceptions."""
+    time.sleep(2)
+    if not sku:
+        raise ValueError()
+    if fail:
+        raise TimeoutError()
+    return f"mock-{token}", f"https://example.invalid/items/{token}"
+
+
+def reserve_voucher(payload, *, fail):
+    """Voucher supplier accepts a reservation and returns a status envelope."""
+    time.sleep(2)
+    if not payload["catalog_id"]:
+        return {"status": "unknown_product"}
+    if fail:
+        return {"status": "busy"}
+    serial = payload["reservation"]
+    return {"status": "issued", "voucher": {"serial": serial, "path": f"/vouchers/{serial}"}}
+
+
+class LinkAdapter:
     def acquire(self, product_reference, request_id, *, fail=False):
-        time.sleep(2)
-        if product_reference != "demo-link":
+        try:
+            reference, link = issue_link(product_reference, str(request_id), fail=fail)
+        except TimeoutError as exc:
+            raise TemporaryProviderError() from exc
+        except (TypeError, ValueError) as exc:
+            raise PermanentProviderError() from exc
+        return ProviderItem(reference, link)
+
+
+class VoucherAdapter:
+    def acquire(self, product_reference, request_id, *, fail=False):
+        response = reserve_voucher({"catalog_id": product_reference, "reservation": request_id.hex}, fail=fail)
+        if not isinstance(response, dict):
             raise PermanentProviderError()
-        if fail:
+        if response.get("status") == "busy":
             raise TemporaryProviderError()
-        return ProviderItem(reference=f"mock-{request_id}", url=f"https://example.invalid/items/{request_id}")
+        voucher = response.get("voucher")
+        if (response.get("status") != "issued" or not isinstance(voucher, dict)
+                or voucher.get("serial") != request_id.hex or voucher.get("path") != f"/vouchers/{request_id.hex}"):
+            raise PermanentProviderError()
+        return ProviderItem(f"voucher-{voucher['serial']}", f"https://example.invalid{voucher['path']}")
 
 
-PROVIDERS: dict[str, Provider] = {"mock": MockProvider()}
+# Adapter translates distinct supplier contracts so both share validation, retry and storage.
+PROVIDERS: dict[str, Provider] = {"mock": LinkAdapter(), "voucher": VoucherAdapter()}
 
 
 def acquire(provider_key, product_reference, request_id, *, fail=False):

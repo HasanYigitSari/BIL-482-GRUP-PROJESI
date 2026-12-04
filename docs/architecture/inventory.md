@@ -8,7 +8,7 @@ The existing Django `api` app owns the schema in [models.py](../../backend/api/m
 
 | Record | Responsibility and database rules |
 | --- | --- |
-| `Product` | Unique code, display name, nonnegative available-stock target, provider key and provider product reference. |
+| `Product` | Unique code, display name, strategy, minimum, current target, maximum, policy start and last resize times, provider key and provider product reference. |
 | `InventoryItem` | Product, lifecycle state, ciphertext, unique keyed fingerprint and creation time. Supplier rows also have a unique supplier reference and an acquisition. Staff imports have no acquisition. Stock is counted from stored states. |
 | `Customer` | Generated ID, optional email and creation/update timestamps. Staff identify recipients by ID. |
 | `Order` | Staff owner, optional customer, product, client request UUID, status, optional one-to-one item and timestamps. `(user, request_id)` is unique. A check requires pending orders to have no item/fulfillment time and fulfilled orders to have both. An item can belong to only one order. A customer reference requires fulfilled status. Migration 0006 leaves the customer empty for all PA2 orders. |
@@ -42,11 +42,21 @@ Operators and Administrators share assignment history across staff. History quer
 
 The worker and demo mutations also lock the product before changing allocation or acquisition state. The common lock order is user (ordering only), product, then mock control when needed. Provider calls never run inside these transactions. Database uniqueness constraints are the final guard against duplicate items, orders and unfinished jobs.
 
+## Stock policy
+
+[PolicyView](../../backend/api/inventory/views.py) atomically replaces the selected product’s validated settings under its row lock. Migration 0007 preserves all previous targets as fixed with limits 0–2147483647. Newly created products start at 0 with limits 0–100. Their initial code becomes the stable supplier SKU. A policy change applies on the next worker visit. Pause stops procurement while evaluation continues.
+
+[STRATEGIES](../../backend/api/inventory/strategies.py) selects a `ReplenishmentStrategy`. `FixedTarget` retains the configured target. `DemandAdaptive` uses fulfilled customer orders from the partial product/time index. Unique staff/request IDs exclude retries. Stock rejections create no order. Legacy orders have no customer. Windows exclude the lower boundary and include the evaluation time.
+
+- Report the trailing 24-hour total and its most recent hour. When the hour has at least 11 assignments and available stock is strictly below one fifth of target, double up to the maximum. A persisted resize time prevents another increase for one hour.
+- With no customer assignment in 48 hours, halve the target, rounding down to a whole item and respecting the minimum. Wait at least 48 hours from activation, manual target change or last resize. A delayed worker applies one reduction on return. Supplier-only changes preserve both clocks.
+- The minimum and maximum bound the target. Existing stock, pending legacy orders and attempted jobs can exceed it. A positive adaptive minimum prevents a zero target from becoming permanent.
+
 ## Worker and recovery
 
 [inventory_worker.py](../../backend/api/management/commands/inventory_worker.py) runs [worker.py](../../backend/api/inventory/worker.py). One PostgreSQL **session advisory lock** allows only one active worker for this database. The worker retains its original database connection and verifies lock ownership before work and after provider calls. A lost session or lock terminates the process; it does not reconnect and continue without ownership. `make start` can restart a failed worker. There is no automatic process supervisor.
 
-Each loop fulfills waiting orders from existing stock first. If supply is needed, it claims one acquisition, commits, calls the provider, and then performs one transaction to store the item, mark the job successful, fulfill waiting orders and enqueue the next acquisition if needed. The loop waits one second between passes; each mock attempt takes two seconds. Fresh stock therefore fills asynchronously after startup.
+The worker rotates the starting product after every claim to prevent starvation. Each visit fulfills waiting orders from existing stock first. If supply is needed, it claims one acquisition, commits, calls the provider, and then performs one transaction to store the item, mark the job successful, fulfill waiting orders and enqueue the next acquisition if needed. The loop waits one second between passes; each mock attempt takes two seconds. Fresh stock therefore fills asynchronously after startup.
 
 ```text
 queued → running → succeeded
@@ -64,7 +74,7 @@ Pause prevents new provider attempts while existing inventory still fulfills ord
 
 [providers.py](../../backend/api/inventory/providers.py) defines `acquire(product_reference, request_id)` returning a `ProviderItem(reference, url)`. The registry maps the product's provider key to its adapter; jobs snapshot this mapping so later configuration changes cannot redirect retries.
 
-The mock makes no network calls. It deterministically derives its item reference and URL from the acquisition UUID, so the same request returns the same item after restart. The worker consumes the fail-next flag when claiming an attempt; that attempt raises a temporary error after the normal two-second delay. A process interruption can consume the flag before the simulated error is recorded. Adapter output must have a nonempty bounded reference and an HTTPS URL without embedded credentials.
+Both simulators are local. `LinkAdapter` translates `issue_link(sku, token)` from a pair or timeout. It preserves the original `mock` mapping and UUID format. `VoucherAdapter` sends a catalog ID and hexadecimal reservation to `reserve_voucher`, maps busy to retry, and checks the returned serial and path. Both return deterministic HTTPS links from the job UUID. `store_code` handles normalization, encryption and duplicate detection for both supplier and staff inserts. The worker consumes the fail-next flag when claiming an attempt; that attempt raises a temporary error after the normal two-second delay. A process interruption can consume the flag before the simulated error is recorded. Adapter output must have a nonempty bounded reference and an HTTPS URL without embedded credentials.
 
 Future real adapters must support equivalent durable idempotency or reconciliation before they are usable here. No claim of exactly-once purchasing is made for a provider without that capability. The current mock URLs are not secrets with real value; handling real digital products will require a separate security and retention review.
 
@@ -76,6 +86,7 @@ Future real adapters must support equivalent durable idempotency or reconciliati
 | --- | --- |
 | `GET products/` | `{role, products: [{id, code, name, available_count, assigned_count, invalidated_count}]}`. Each count is per product across accounts. Counts follow the retained lifecycle states. Pending orders contribute to neither count. |
 | `POST products/` and `POST products/<id>/` | Administrator creates or updates product `code` and `name`. IDs remain stable. |
+| `GET/POST products/<id>/policy/` | Administrator only. POST the last read `policy` object as `expected_policy` plus all five replacement fields `strategy` (fixed/adaptive), `provider_key` (mock/voucher), `min_stock`, `target_stock`, `max_stock`. Require ordered integers 0–2147483647 and positive adaptive minimum. Both methods return `policy`, `assignments_hour`, `assignments_day`, `resized_at`. Unsupported fields, a missing snapshot or inconsistent limits return 400. A differing snapshot returns 409 policy_conflict under the product lock. Neither error writes settings. |
 | `GET products/<id>/items/` | All staff. Page of 20 items with ID, product ID, state and creation time. |
 | `POST products/<id>/import/` | Operator or Administrator. Input `{codes: [...]}`, output `{rows: [{row, status}]}` with accepted, duplicate or invalid status. |
 | `POST products/<id>/items/<item_id>/invalidate/` | Operator or Administrator. Returns item metadata on success, 409 for a terminal item. |
@@ -87,7 +98,7 @@ Future real adapters must support equivalent durable idempotency or reconciliati
 | `POST orders/` | Operator or Administrator. Accepts `{product_id, request_id}` (UUID). Returns `{order}` with `201` for a new order or `200` for a replay. Unknown product: `404`; invalid input: `400`; request/product conflict: `409`. |
 | `GET orders/?page=1` | Operator or Administrator, own orders only, newest `(created_at, id)` first, 20 per page: `{count, next, previous, results}`. |
 | `GET demo/inventory/` | `{paused, fail_next, products}`. Each product has `id`, `name`, `target_stock`, `available_count`, `pending_count`, `fulfilled_count`, and `acquisition` or `null`. |
-| `POST demo/inventory/` | Accepts `{product_id, action, target_stock?}`; returns the same summary. Actions: `pause`, `resume`, `fail_next`, `set_target`, `retry`. Only `set_target` accepts/requires an integer target (0–2147483647). `retry` returns `409` unless a job is blocked. |
+| `POST demo/inventory/` | Accepts `{product_id, action}`; returns the same summary. Actions: `pause`, `resume`, `fail_next`, `retry`. Target changes go through the policy endpoint. `retry` returns `409` unless a job is blocked. |
 
 An order has `id`, `product_id`, `product_name`, `status`, `created_at`, and `fulfilled_at`. Fulfillment time is null while pending. Order queries and replay lookup are always scoped to the authenticated owner. Summaries contain no URLs, provider request IDs or other users' order records.
 
@@ -95,7 +106,7 @@ Acquisition summaries expose `state`, `attempts`, `retry_at`, `error_code`, `mes
 
 ## Frontend and local verification
 
-[StaffInventory.tsx](../../frontend/src/components/StaffInventory.tsx) owns the product selector, metadata, row results and permitted item actions. [StaffAdmin.tsx](../../frontend/src/components/StaffAdmin.tsx) manages accounts. [Inventory.tsx](../../frontend/src/components/Inventory.tsx) preserves personal demo orders under the PA2 section. [InventoryDemo.tsx](../../frontend/src/components/InventoryDemo.tsx) contains the local controls. [lib/inventory.ts](../../frontend/src/lib/inventory.ts) defines API types and calls the shared [api.ts](../../frontend/src/lib/api.ts) helper.
+[StaffInventory.tsx](../../frontend/src/components/StaffInventory.tsx) owns the product selector, metadata, row results and permitted item actions. [StaffAdmin.tsx](../../frontend/src/components/StaffAdmin.tsx) manages accounts. [Inventory.tsx](../../frontend/src/components/Inventory.tsx) preserves personal demo orders under the PA2 section. [InventoryDemo.tsx](../../frontend/src/components/InventoryDemo.tsx) selects a product for job status and retry. Pause and fail-next cover both simulators globally. [StockPolicy.tsx](../../frontend/src/components/StockPolicy.tsx) edits the selected stock product. Its open summary refreshes every four seconds and pauses while editing. A conflicting save closes the editor, reloads the active settings and asks the Administrator to reapply the change. Demand counts are outside the comparison. [lib/inventory.ts](../../frontend/src/lib/inventory.ts) defines API types and calls the shared [api.ts](../../frontend/src/lib/api.ts) helper.
 
 [CustomerAssignments.tsx](../../frontend/src/components/CustomerAssignments.tsx) uses the selected stock product. Operators and Administrators select a customer by ID, optionally create or update an email, and submit one assignment. Before posting, the panel saves the product, customer and UUID in tab-scoped session storage keyed by staff ID. A retry reuses those exact inputs across reloads. Confirmed results refresh stock and history. Staff can refresh shared history and reveal or hide individual codes. Revealed codes live only in component memory.
 

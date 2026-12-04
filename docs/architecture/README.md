@@ -4,11 +4,11 @@ This directory documents the **implemented system** in BIL-482-GRUP-PROJESI. Sta
 
 The [project README](../../README.md#documentation) links the existing course definition, plan, and requirements, along with the imported exploratory notes and implementation plan. Those documents describe broader goals and earlier design proposals. These architecture guides describe the current Django prototype.
 
-The [PA2 Software Design Document](../4_Software%20Design%20Document.md) is the course submission draft for UC-04, with brief descriptions for diagrams the team will prepare. It follows the assignment outline, describes the current implementation, and marks the remaining pattern and requirements work. The [initial implementation plan](1_initial-setup-plan.md) in this directory is historical planning, not a current behavior reference.
+The [PA2 Software Design Document](../4_Software%20Design%20Document.md) records the historical UC-04 prototype. The [PA3 design](../5_Software%20Design%20Document.md) describes all four current workflows and maps each change to its implementation and verification revisions. The [initial implementation plan](1_initial-setup-plan.md) in this directory is historical planning, not a current behavior reference.
 
 ## Current scope
 
-Administrators activate staff access and maintain products. Viewers inspect stock and Operators import or invalidate digital codes, maintain customers and assign available items. Authorized staff can retrieve a code from shared assignment history. The PA2 demo uses the same item State behavior for fulfilled orders. The worker replenishes toward a fixed target. [PA3 design and traceability](../5_Software%20Design%20Document.md)
+Administrators activate staff access and maintain products. Viewers inspect stock and Operators import or invalidate digital codes, maintain customers and assign available items. Authorized staff can retrieve a code from shared assignment history. The PA2 demo uses the same item State behavior for fulfilled orders. Administrators select a fixed or adaptive policy and supplier per product. The worker evaluates targets and retries durable acquisitions. [PA3 design and traceability](../5_Software%20Design%20Document.md)
 
 ## System map
 
@@ -19,7 +19,7 @@ flowchart LR
     V -->|Proxy /api/| D[Django / Uvicorn: 127.0.0.1:8000]
     D -->|ORM and database sessions| P[PostgreSQL: 127.0.0.1:5433]
     W[Python inventory worker] <-->|Jobs, stock and allocation| P
-    W --> M[Local mock provider: no network]
+    W --> M[Link and Voucher adapters to local simulators]
 ```
 
 The browser gets account and inventory data through Django. Django owns account access, passkey verification, order ownership and allocation. The worker shares Django's models/services and stores provider results before assignment. The passkey provider controls private keys; Django stores public keys. The Vite proxy keeps local browser requests on one origin, so no separate CORS setup is used.

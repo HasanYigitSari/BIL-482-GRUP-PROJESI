@@ -18,9 +18,9 @@ The prototype uses React, TypeScript, and Vite for the browser UI, Django REST F
 - View product quantities and paginated item metadata as a Viewer.
 - Import a batch of digital codes and invalidate available items as an Operator. Accepted codes are encrypted and globally deduplicated across retained states.
 - Create, activate or disable staff, assign roles, maintain product types and manage the local supply simulation as an Administrator.
-- Use the PA2 demo to order a synthetic supplier link and explicitly reveal your own fulfilled order. The worker still replenishes a configurable fixed target and retries durable jobs.
+- Use the PA2 demo to order a synthetic supplier link and explicitly reveal your own fulfilled order. The worker retries durable jobs with the original supplier.
 
-Operators and Administrators can assign stock to customers and retrieve assigned codes. Adaptive policies are planned for Task 3. The [architecture guides](docs/architecture/README.md) describe the implemented Django/DRF system. Demo links use `example.invalid`. Retain the enrolled passkey for each development account.
+Operators and Administrators can assign stock to customers and retrieve assigned codes. Administrators configure fixed or adaptive targets and select either local supplier per product. The [architecture guides](docs/architecture/README.md) describe the implemented Django/DRF system. Demo links use `example.invalid`. Retain the enrolled passkey for each development account.
 
 ## Prerequisites
 
@@ -81,6 +81,10 @@ npm --prefix frontend run typecheck
 npm --prefix frontend run build
 ```
 
+### PA3 demo revision
+
+Check `git rev-parse HEAD` and record it with the walkthrough results. The integrated checks used application commit `8858fa0`. Run the three walkthroughs below in order. For AT-15, two members must each follow setup on their own computer and record the revision, environment, date, import and assignment results, and any corrections. Use synthetic data and keep revealed codes out of screenshots.
+
 ### Staff enrollment and Task 1 walkthrough
 
 1. After `make start`, open [Register a passkey](http://localhost:5173/signup), enter your username (for example `omer_admin`) and approve your device prompt.
@@ -99,6 +103,13 @@ npm --prefix frontend run build
 4. Assign again with zero stock. The dashboard reports that stock is empty and the original history row remains. If a request was interrupted, choose **Retry same assignment** to recover its original result.
 5. Another Operator or Administrator can refresh shared history. The Viewer dashboard shows stock only. Existing personal orders remain under **PA2 demo orders**.
 
+### Replenishment walkthrough
+
+1. As Administrator, select a fresh product under **Stock inventory → Replenishment policy → Edit policy**. Choose **Fixed**, **Voucher**, minimum 0, target 2 and maximum 8. Save and wait for two available items. Under **PA2 demo orders → Local simulation**, choose the same **Supply product** to inspect its job.
+2. Switch to **Demand-adaptive** with minimum 1. Try a maximum below the target. Expect a rejection and the previous policy to remain active. Save a valid maximum and lower the target to 1. If another edit or a worker resize changes the settings, review the refreshed policy and reapply your change. Both items remain.
+3. For a burst, pause supply, import enough to have 11 available, set adaptive limits 1–8 and target 3, then assign all 11 to a customer within an hour. The worker still evaluates while paused. Expect a target of 6, unchanged on subsequent passes. Resume supply.
+4. To check recovery, wait until all products are at target. Select **Link** for new jobs, arm **Fail next attempt**, then assign one item. Expect a retry followed by one replacement. Repeat with **Voucher**. Pause and fail-next are shared across all products. Existing jobs keep their original supplier.
+
 ### Inventory walkthrough
 
 For the PA2 walkthrough, use an Administrator and expand **PA2 demo orders**. Operators can order and reveal their own demo links. Supply simulation requires an Administrator.
@@ -110,7 +121,7 @@ For the PA2 walkthrough, use an Administrator and expand **PA2 demo orders**. Op
 5. To check replay, use browser developer tools to resend an `orders/` POST with the same `product_id`, `request_id`, session and CSRF token. Expect `200` and the same order ID; a new UUID returns `201`. After an ambiguous network failure or refresh during submission, use **Retry last order** in the page. It retains the original UUID. An expired CSRF token requires a fresh token from `/api/v1/auth/csrf/` before a manual resend.
 6. Use two browser profiles with different Operator or Administrator accounts and order concurrently. Each must receive a distinct URL and see only its own history. A signed-out `/api/v1/orders/` request must return `401`. Demo controls/counts are intentionally shared locally and never list other users' links.
 7. During an acquisition, run `make stop`, then `make start`. A graceful stop may finish the attempt first; committed orders and items must survive. For an abrupt-interruption check, find the current `inventory` PID in `.local/run/processes.json`, terminate only that worker with `kill -KILL <worker-pid>` while an attempt is running, then use `make start`. Compare `acquisition_started` entries in `.local/inventory.log`: the interrupted job must resume with the same UUID and a higher attempt count. Already completed jobs must not be acquired again.
-8. Lower the stock target: existing inventory stays. With target zero, pending demand still causes acquisition. Restore target three afterward. Retry a blocked job with **Retry acquisition** if a permanent configuration/result error occurs; the fail-next control deliberately creates a temporary failure only.
+8. Lower the fixed target under **Stock inventory → Replenishment policy**. Existing inventory stays. With target zero, pending demand still causes acquisition. Restore target three afterward. Retry a blocked job with **Retry acquisition** if a permanent configuration/result error occurs; the fail-next control deliberately creates a temporary failure only.
 9. `make stop` must stop the worker and both web servers before the project database. When you intentionally want a full reset, `make clear` must remove all inventory/runtime state; the next start seeds fresh defaults. Neither command manages the existing Homebrew cluster.
 
 No automated tests or test dependencies are included. Browser/authenticator behavior, database constraints, concurrency and restart recovery require live manual verification after startup.
@@ -126,7 +137,7 @@ The numbered course documents are in `docs/`, assignment briefs and policies are
 | [Project plan](docs/2_Project%20Plan%20Document.md) | Course delivery plan and responsibilities. |
 | [Software requirements](docs/3_Software%20Requirements%20Specification%20Document.md) | Requirements, use cases, and associated diagrams. |
 | [Software design document](docs/4_Software%20Design%20Document.md) | PA2 draft for UC-04, including current design, remaining requirements, traceability, and an embedded document task matrix. |
-| [PA3 design document](docs/5_Software%20Design%20Document.md) | Staff permissions, protected inventory, migration, verification and work planned for the remaining use cases. |
+| [PA3 design document](docs/5_Software%20Design%20Document.md) | Version 0.6 covers UC-01–04. See the [PDF](docs/pa3/PA3%20Software%20Design%20Document.pdf), [editable DOCX](docs/pa3/PA3%20Software%20Design%20Document.docx), [Excel report](docs/pa3/PA3%20Acceptance%20Results.xlsx) and [benchmark samples](docs/pa3/AT-14.csv). |
 | [PA1 assignment brief](docs/assignments/Project_Assignment_1.pdf) | Original planning and requirements assignment. |
 | [PA2 assignment brief](docs/assignments/Project_Assignment_2.pdf) | Selected use case implementation and software design deliverables. |
 | [Assignment policy](docs/assignments/assignment-policy.md) | Group contributions and evaluation requirements. |
