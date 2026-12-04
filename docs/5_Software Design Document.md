@@ -18,7 +18,7 @@ Application revision `8858fa0`. Verification records and dashboard captures `104
 | --- | --- | --- |
 | Ömer Kılınç | 261111011 | PA3 implementation, revised design, figures and evidence, prepared with Codex. |
 | Deren Berk | 221101068 | PA2 dashboard design and workflow descriptions. PA3 import review pending. |
-| Hasan Yiğit Sarı | 231101050 | PA2 architecture and data diagrams. PA3 supplier status work pending. |
+| Hasan Yiğit Sarı | 231101050 | PA2 architecture and data diagrams; PA3 Task B supplier status display during retry (`provider_key` on `AcquisitionSerializer` and `InventoryDemo`). |
 
 ### Reading guide
 
@@ -187,7 +187,7 @@ Figure 6. The batch contained one valid entry, a duplicate and an invalid entry.
 
 Figure 7. The resulting assignment links customer 1 to item 4. The code remains hidden.
 
-The Viewer sees quantities and item metadata. The Administrator also sees product editing, staff activation and a replenishment policy for the selected product. Under PA2 demo orders, the simulation lets an Administrator inspect a job, pause both suppliers or fail the next attempt.
+The Viewer sees quantities and item metadata. The Administrator also sees product editing, staff activation and a replenishment policy for the selected product. Under PA2 demo orders, the simulation lets an Administrator inspect a job’s state, recorded supplier (`Link` or `Voucher`), attempt count and next retry time, pause both suppliers or fail the next attempt.
 
 Stock screen [e8d160c](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/e8d160c7fb2a67cf1301ec3bed7fa3232f6f3823). Assignment screen [59c534c](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/59c534caae7a2b66128f3f17b177c75a26631819). Picker label [47a0878](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/47a0878f295f01e4b722f78cbc4b0882b58f71d9). Captures from `8858fa0` in `104c8cd`, Task 4 row 10.
 
@@ -301,7 +301,7 @@ Record two members’ independent setup runs for AT-15. Add the team’s import 
 | --- | --- | --- |
 | Ömer Kılınç | PA3 §§1–17, Figures 1–8, both appendices and verification, with Codex. PA2 service and worker design. | Register below |
 | Deren Berk | PA2 interface and walkthrough. PA3 import totals, rejected-row filter and independent setup are planned. | PA2 [d117699](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/d11769911115db4af8f25a36a14d8f83faeee271) |
-| Hasan Yiğit Sarı | PA2 architecture, model and provider diagrams. PA3 display of the supplier recorded on each job is planned. | PA2 [fc1539a](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/fc1539a0d01eee001e3c705e1ac6488b00883246) |
+| Hasan Yiğit Sarı | PA2 architecture, model and provider diagrams; PA3 Task B supplier display during retry and `AT-07` / `AT-09` verification. | PA2 [fc1539a](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/fc1539a0d01eee001e3c705e1ac6488b00883246), [task-b-results.md](pa3/task-b-results.md) (`#12`) |
 
 ### Commit register
 
