@@ -32,6 +32,13 @@ class UserManager(BaseUserManager):
 
 
 class User(AbstractBaseUser):
+    class Role(models.TextChoices):
+        VIEWER = "viewer", "Viewer"
+        OPERATOR = "operator", "Operator"
+        ADMIN = "administrator", "Administrator"
+
+    role = models.CharField(max_length=16, choices=Role.choices, default=Role.VIEWER)
+    awaiting_activation = models.BooleanField(default=False)
     username = models.CharField(max_length=30, unique=True, validators=[username_validator])
     webauthn_user_handle = models.BinaryField(max_length=32, unique=True, default=random_user_handle)
     is_active = models.BooleanField(default=True)
@@ -94,9 +101,27 @@ class RateLimitBucket(models.Model):
 class Product(models.Model):
     code = models.SlugField(unique=True)
     name = models.CharField(max_length=120)
+    class Strategy(models.TextChoices):
+        FIXED = "fixed"
+        ADAPTIVE = "adaptive"
+
+    strategy = models.CharField(max_length=8, choices=Strategy.choices, default=Strategy.FIXED)
+    min_stock = models.PositiveIntegerField(default=0)
     target_stock = models.PositiveIntegerField(default=3)
+    max_stock = models.PositiveIntegerField(default=2147483647)
+    policy_started_at = models.DateTimeField(default=timezone.now)
+    resized_at = models.DateTimeField(null=True)
     provider_key = models.CharField(max_length=50, default="mock")
     provider_product_ref = models.CharField(max_length=120, default="demo-link")
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(min_stock__lte=models.F("target_stock"), target_stock__lte=models.F("max_stock"))
+                & (models.Q(strategy="fixed") | models.Q(strategy="adaptive", min_stock__gte=1)),
+                name="valid_product_policy",
+            ),
+        ]
 
 
 class AcquisitionJob(models.Model):
@@ -134,17 +159,31 @@ class AcquisitionJob(models.Model):
 
 
 class InventoryItem(models.Model):
+    class State(models.TextChoices):
+        AVAILABLE = "available", "Available"
+        ASSIGNED = "assigned", "Assigned"
+        INVALIDATED = "invalidated", "Invalidated"
+
+    state = models.CharField(max_length=12, choices=State.choices, default=State.AVAILABLE)
+    ciphertext = models.BinaryField()
+    fingerprint = models.CharField(max_length=64, unique=True)
     product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="items")
-    acquisition = models.OneToOneField(AcquisitionJob, on_delete=models.PROTECT, related_name="item")
+    acquisition = models.OneToOneField(AcquisitionJob, on_delete=models.PROTECT, related_name="item", null=True, blank=True)
     provider_key = models.CharField(max_length=50)
-    provider_reference = models.CharField(max_length=200)
-    url = models.URLField(max_length=2000)
+    provider_reference = models.CharField(max_length=200, null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["provider_key", "provider_reference"], name="unique_provider_item")
+            models.UniqueConstraint(fields=["provider_key", "provider_reference"], name="unique_provider_item"),
+            models.CheckConstraint(condition=models.Q(state__in=["available", "assigned", "invalidated"]), name="valid_item_state"),
         ]
+
+
+class Customer(models.Model):
+    email = models.EmailField(blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(auto_now=True)
 
 
 class Order(models.Model):
@@ -154,6 +193,7 @@ class Order(models.Model):
 
     user = models.ForeignKey(User, on_delete=models.PROTECT, related_name="orders")
     product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="orders")
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="assignments", null=True, blank=True)
     request_id = models.UUIDField()
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
     item = models.OneToOneField(InventoryItem, on_delete=models.PROTECT, related_name="order", null=True, blank=True)
@@ -162,6 +202,10 @@ class Order(models.Model):
 
     class Meta:
         constraints = [
+            models.CheckConstraint(
+                condition=models.Q(customer__isnull=True) | models.Q(status="fulfilled"),
+                name="customer_assignment_fulfilled",
+            ),
             models.UniqueConstraint(fields=["user", "request_id"], name="unique_user_order_request"),
             models.CheckConstraint(
                 condition=(
@@ -171,7 +215,11 @@ class Order(models.Model):
                 name="consistent_order_fulfillment",
             ),
         ]
-        indexes = [models.Index(fields=["product", "status", "created_at", "id"], name="pending_order_fifo")]
+        indexes = [
+            models.Index(fields=["product", "status", "created_at", "id"], name="pending_order_fifo"),
+            models.Index(fields=["product", "fulfilled_at"], condition=models.Q(customer__isnull=False),
+                         name="customer_demand_window"),
+        ]
 
 
 class MockProviderControl(models.Model):

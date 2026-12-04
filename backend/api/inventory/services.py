@@ -1,11 +1,17 @@
 import logging
 from datetime import timedelta
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from rest_framework.exceptions import APIException, NotFound
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied
 
-from api.models import AcquisitionJob, InventoryItem, MockProviderControl, Order, Product, User
+from api.models import AcquisitionJob, Customer, InventoryItem, MockProviderControl, Order, Product, User
+
+from . import strategies
+from .providers import PROVIDERS
+from .lifecycle import STATES
+from .protection import normalize_code, protect
 
 
 logger = logging.getLogger("api.inventory")
@@ -24,18 +30,19 @@ class InventoryError(APIException):
 
 
 def available_items(product):
-    return InventoryItem.objects.filter(product=product, order__isnull=True).order_by("created_at", "id")
+    return InventoryItem.objects.filter(product=product, state=InventoryItem.State.AVAILABLE).order_by("created_at", "id")
 
 
 def fulfill_waiting(product):
-    """Caller holds the product row lock. All item assignment uses this function."""
+    """Caller holds the product row lock while fulfilling legacy self-orders."""
     while True:
         order = Order.objects.filter(product=product, status=Order.Status.PENDING).order_by("created_at", "id").first()
         if order is None:
             return
-        item = available_items(product).first()
+        item = available_items(product).filter(acquisition__isnull=False).first()
         if item is None:
             return
+        STATES[item.state].assign(item)
         order.item = item
         order.status = Order.Status.FULFILLED
         order.fulfilled_at = timezone.now()
@@ -66,8 +73,8 @@ def place_order(user, product_id, request_id):
     User.objects.select_for_update().get(pk=user.pk)
     existing = Order.objects.select_related("product", "item").filter(user=user, request_id=request_id).first()
     if existing is not None:
-        if existing.product_id != product_id:
-            raise InventoryError("request_conflict", "This request identifier already belongs to another product.")
+        if existing.customer_id is not None or existing.product_id != product_id:
+            raise InventoryError("request_conflict", "This request identifier already belongs to another operation or product.")
         return existing, False
     try:
         product = Product.objects.select_for_update().get(pk=product_id)
@@ -81,12 +88,40 @@ def place_order(user, product_id, request_id):
     return order, True
 
 
-def claim_next():
+@transaction.atomic
+def assign_item(user, product_id, customer_id, request_id):
+    staff = User.objects.select_for_update().get(pk=user.pk)
+    if not staff.is_active or staff.role not in (User.Role.OPERATOR, User.Role.ADMIN):
+        raise PermissionDenied()
+    existing = Order.objects.filter(user=staff, request_id=request_id).first()
+    if existing:
+        if (existing.product_id, existing.customer_id) != (product_id, customer_id):
+            raise InventoryError("request_conflict", "This request identifier already belongs to different inputs.")
+        return existing, False
+
+    customer = get_object_or_404(Customer, pk=customer_id)
+    product = get_object_or_404(Product.objects.select_for_update(), pk=product_id)
+    item = available_items(product).only("id", "state").first()
+    if item is None:
+        raise InventoryError("out_of_stock", "No items are available for this product.")
+    STATES[item.state].assign(item)
+    assignment = Order.objects.create(
+        user=staff, customer=customer, product=product, item=item, request_id=request_id,
+        status=Order.Status.FULFILLED, fulfilled_at=timezone.now(),
+    )
+    ensure_acquisition(product)
+    return assignment, True
+
+
+def claim_next(after_product_id=0):
     """Only the advisory-lock-owning worker may claim jobs. No provider call here."""
-    for product_id in Product.objects.order_by("id").values_list("id", flat=True):
+    ids = list(Product.objects.order_by("id").values_list("id", flat=True))
+    # Rotate after each claim so a large buffer cannot starve other products.
+    for product_id in sorted(ids, key=lambda pk: pk <= after_product_id):
         with transaction.atomic():
             product = Product.objects.select_for_update().get(pk=product_id)
             fulfill_waiting(product)
+            strategies.evaluate(product, available_items(product).count())
             job = ensure_acquisition(product)
             if job is None or job.state == AcquisitionJob.State.BLOCKED:
                 continue
@@ -95,7 +130,7 @@ def claim_next():
             if job.retry_at and job.retry_at > timezone.now():
                 continue
             fail = False
-            if job.provider_key == "mock":
+            if job.provider_key in PROVIDERS:
                 control = MockProviderControl.objects.select_for_update().get(pk=1)
                 if control.paused:
                     continue
@@ -122,10 +157,8 @@ def complete_acquisition(job_id, result):
     if job.state != AcquisitionJob.State.RUNNING:
         raise RuntimeError("Acquisition was not running.")
     # Item storage, assignment, completion and the next intent commit together.
-    InventoryItem.objects.create(
-        product=product, acquisition=job, provider_key=job.provider_key,
-        provider_reference=result.reference, url=result.url,
-    )
+    if not store_code(product, result.url, job=job, reference=result.reference):
+        raise IntegrityError("Duplicate supplier code.")
     job.state = AcquisitionJob.State.SUCCEEDED
     job.error_code = ""
     job.retry_at = None
@@ -151,15 +184,12 @@ def fail_acquisition(job_id, code, *, temporary=False):
 
 
 @transaction.atomic
-def update_demo(product_id, action, target_stock=None):
+def update_demo(product_id, action):
     try:
         product = Product.objects.select_for_update().get(pk=product_id)
     except Product.DoesNotExist as exc:
         raise NotFound("Product not found.") from exc
-    if action == "set_target":
-        product.target_stock = target_stock
-        product.save(update_fields=["target_stock"])
-    elif action == "retry":
+    if action == "retry":
         job = AcquisitionJob.objects.filter(product=product, state=AcquisitionJob.State.BLOCKED).first()
         if job is None:
             raise InventoryError("nothing_blocked", "There is no blocked acquisition to retry.")
@@ -177,3 +207,38 @@ def update_demo(product_id, action, target_stock=None):
     fulfill_waiting(product)
     ensure_acquisition(product)
     logger.info("demo_control_changed product_id=%s action=%s", product.pk, action)
+
+
+def store_code(product, value, *, job=None, reference=None):
+    protected = protect(normalize_code(value))
+    _, created = InventoryItem.objects.get_or_create(
+        fingerprint=protected["fingerprint"],
+        defaults={
+            "ciphertext": protected["ciphertext"], "product": product, "acquisition": job,
+            "provider_key": job.provider_key if job else "manual", "provider_reference": reference,
+        },
+    )
+    return created
+
+
+def import_codes(product, codes):
+    outcomes = []
+    for row, value in enumerate(codes, start=1):
+        try:
+            created = store_code(product, value)
+        except ValueError:
+            outcomes.append({"row": row, "status": "invalid"})
+            continue
+        outcomes.append({"row": row, "status": "accepted" if created else "duplicate"})
+    return outcomes
+
+
+@transaction.atomic
+def invalidate_item(product_id, item_id):
+    product = get_object_or_404(Product.objects.select_for_update(), pk=product_id)
+    try:
+        item = InventoryItem.objects.get(pk=item_id, product=product)
+    except InventoryItem.DoesNotExist as exc:
+        raise NotFound("Item not found.") from exc
+    STATES[item.state].invalidate(item)
+    return item

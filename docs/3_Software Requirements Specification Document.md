@@ -453,10 +453,10 @@ Participant names below are proposed design names, not implemented classes.
 
 **Expected benefits and tradeoffs:** Policies can be tested and swapped independently of procurement mechanisms. The minimum baseline policy is concretely specified as follows:
 
-* **Demand Definition:** Measured by the combined total of successful item assignments and out-of-stock rejection attempts.  
-* **Measurement Window:** Calculated over a configurable rolling time window (e.g., a sliding $N$\-hour or daily window).  
-* **Retry Exclusion:** Idempotent retries (FR-09) sharing the same request identifier are deduplicated and count as a single demand event.  
-* **Target Adjustment Policy:** Target stock automatically scales up (e.g., doubling target level) when total demand within the measurement window exceeds the upper threshold, and scales down (halving future procurement targets) when demand drops below the lower threshold without deleting existing stored items.
+* **PA3 decision (FR-13).** Count fulfilled customer assignments per product in the trailing 24 hours. Each staff/request pair contributes once. Exclude rejected attempts, retries and PA2 self-orders.
+* **Peak demand.** Double the target if more than 10 assignments fall in the most recent hour and available stock is strictly below 20% of target. Allow one automatic increase per hour.
+* **Inactivity.** After 48 hours without an assignment or target adjustment under the active adaptive strategy, halve the target, rounding down. Apply at most once per 48 hours.
+* **Limits.** Clamp automatic changes to the saved minimum and maximum. Adaptive policies require a positive minimum. Fixed targets may be zero. Lower targets preserve all records.
 
 
 ## 10.5 Pattern Explanation for Use Case 4

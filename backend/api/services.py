@@ -70,12 +70,16 @@ def create_ceremony(session, operation, **fields):
         )
 
 
+def check_enrollment(user):
+    if user and (not user.is_active or user.passkeys.exists()):
+        raise AuthError("username_unavailable", "This username is unavailable for registration.", 409)
+
+
 def begin_signup(session, username):
-    if User.objects.filter(username=username).exists():
-        raise AuthError("username_taken", "That username is already taken.", 409)
-    ceremony = create_ceremony(
-        session, Ceremony.Operation.SIGNUP, username=username, user_handle=random_user_handle()
-    )
+    user = User.objects.filter(username=username).first()
+    check_enrollment(user)
+    handle = bytes(user.webauthn_user_handle) if user else random_user_handle()
+    ceremony = create_ceremony(session, Ceremony.Operation.SIGNUP, username=username, user_handle=handle)
     options = generate_registration_options(
         rp_id=settings.WEBAUTHN_RP_ID,
         rp_name=settings.WEBAUTHN_RP_NAME,
@@ -135,11 +139,19 @@ def complete_signup(session, ceremony_id, credential):
                 raise AuthError("invalid_passkey", "The passkey could not be verified. Please try again.") from exc
             if len(verified.credential_id) > 1023:
                 raise AuthError("invalid_passkey", "This credential is not supported.")
-            if User.objects.filter(username=ceremony.username).exists():
-                raise AuthError("username_taken", "That username is already taken.", 409)
-            user = User.objects.create_user(
-                username=ceremony.username, webauthn_user_handle=bytes(ceremony.user_handle)
-            )
+            user = User.objects.select_for_update().filter(username=ceremony.username).first()
+            check_enrollment(user)
+            handle = bytes(ceremony.user_handle)
+            if user is None:
+                user = User.objects.create_user(username=ceremony.username, webauthn_user_handle=handle,
+                                                is_active=False, awaiting_activation=True)
+            else:
+                if bytes(user.webauthn_user_handle) != handle:
+                    raise AuthError("signup_conflict", "The account changed. Please start registration again.", 409)
+                # A username alone cannot establish ownership of a preassigned staff role.
+                user.is_active = False
+                user.awaiting_activation = True
+                user.save(update_fields=["is_active", "awaiting_activation"])
             Passkey.objects.create(
                 user=user,
                 credential_id=verified.credential_id,
@@ -164,7 +176,7 @@ def complete_signin(session, ceremony_id, credential):
         except (WebAuthnException, ValueError, TypeError, KeyError) as exc:
             raise AuthError("invalid_passkey", "The passkey could not be verified. Please try again.") from exc
         passkey = Passkey.objects.select_for_update().filter(credential_id=parsed.raw_id).first()
-        if passkey is None or not passkey.user.is_active:
+        if passkey is None or (not passkey.user.is_active and not passkey.user.awaiting_activation):
             raise AuthError("invalid_passkey", "The passkey could not be verified. Please try again.")
         # Username-free signin requires the authenticator's user handle to match its owner.
         if parsed.response.user_handle is None or not constant_time_compare(
@@ -183,6 +195,8 @@ def complete_signin(session, ceremony_id, credential):
             )
         except (WebAuthnException, ValueError, TypeError, KeyError) as exc:
             raise AuthError("invalid_passkey", "The passkey could not be verified. Please try again.") from exc
+        if passkey.user.awaiting_activation:
+            raise AuthError("awaiting_activation", "Your passkey is registered. Your administrator must activate the account before sign-in.", 403)
         if verified.credential_device_type.value != passkey.device_type:
             raise AuthError("invalid_passkey", "The passkey could not be verified. Please try again.")
         passkey.sign_count = verified.new_sign_count

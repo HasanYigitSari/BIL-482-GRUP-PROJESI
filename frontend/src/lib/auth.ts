@@ -8,7 +8,8 @@ import {
 
 import { api, ApiError } from './api';
 
-export type User = { id: number; username: string };
+export type Role = 'viewer' | 'operator' | 'administrator';
+export type User = { id: number; username: string; role: Role };
 type AccountResponse = { user: User };
 type Ceremony<T> = { ceremony_id: string; options: T };
 
@@ -40,10 +41,10 @@ export async function currentUser(): Promise<User | null> {
   }
 }
 
-export async function signup(username: string): Promise<User> {
+export async function signup(username: string): Promise<void> {
   const pending = await api<Ceremony<PublicKeyCredentialCreationOptionsJSON>>('auth/signup/begin/', { username });
   const credential = await startRegistration({ optionsJSON: pending.options });
-  return (await api<AccountResponse>('auth/signup/complete/', { ceremony_id: pending.ceremony_id, credential })).user;
+  await api('auth/signup/complete/', { ceremony_id: pending.ceremony_id, credential });
 }
 
 export async function signin(): Promise<User> {

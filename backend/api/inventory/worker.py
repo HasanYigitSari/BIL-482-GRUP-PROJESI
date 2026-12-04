@@ -64,12 +64,14 @@ def run_worker():
             raise RuntimeError("No inventory products are configured.")
         heartbeat()
         logger.info("inventory_worker_started")
+        last_product = 0
         while not stopping.is_set():
             confirm_lock(raw)
             heartbeat()
-            claimed = services.claim_next()
+            claimed = services.claim_next(last_product)
             if claimed is not None:
                 job, fail = claimed
+                last_product = job.product_id
                 logger.info("acquisition_started job_id=%s attempt=%s", job.pk, job.attempts)
                 try:
                     confirm_lock(raw)

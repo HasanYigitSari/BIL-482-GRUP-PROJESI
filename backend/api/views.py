@@ -59,7 +59,7 @@ class SignupBeginView(PublicAuthView):
         require_signed_out(request)
         serializer = SignupSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        return Response(services.begin_signup(request.session, serializer.validated_data["username"]))
+        return Response(services.begin_signup(request.session, **serializer.validated_data))
 
 
 class SignupCompleteView(PublicAuthView):
@@ -68,8 +68,8 @@ class SignupCompleteView(PublicAuthView):
         require_signed_out(request)
         serializer = CompleteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user = services.complete_signup(request.session, **serializer.validated_data)
-        return establish_session(request, user, status=201)
+        services.complete_signup(request.session, **serializer.validated_data)
+        return Response({"status": "awaiting_activation"}, status=201)
 
 
 class SigninBeginView(PublicAuthView):
