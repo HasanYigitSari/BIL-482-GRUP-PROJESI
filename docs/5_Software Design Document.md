@@ -6,18 +6,18 @@ PROJECT ASSIGNMENT 3     /     GROUP 1
 
 Demand-Adaptive Inventory and Instant Order Fulfillment System
 
-Version 0.6   /   3 December 2026   /   Local review copy
+Version 0.7   /   4 December 2026   /   Local review copy
 
 DAFS assigns a digital item from existing stock while a separate worker replenishes the product. All four use cases run locally with synthetic data. The application has no production deployment.
 
-Application revision `8858fa0`. Verification records and dashboard captures `104c8cd`. The team has yet to record the two-computer setup and publish the final demo revision.
+Baseline application revision `8858fa0`. Task A adds import filtering in `2641cc1` and Task B adds supplier display in `323db30`. Verification records and dashboard captures `104c8cd`. The team has yet to record the two-computer setup and publish the final demo revision.
 
 ### Document contributors
 
 | Name | Student ID | Contribution |
 | --- | --- | --- |
 | Ömer Kılınç | 261111011 | PA3 implementation, revised design, figures and evidence, prepared with Codex. |
-| Deren Berk | 221101068 | PA2 dashboard design and workflow descriptions. PA3 import review pending. |
+| Deren Berk | 221101068 | PA2 dashboard design and workflow descriptions. PA3 Task A import totals, rejected-row filter (`StockItems`), walkthrough updates, and second-computer AT-15 run (`2641cc1`). |
 | Hasan Yiğit Sarı | 231101050 | PA2 architecture and data diagrams; PA3 Task B supplier status display during retry (`provider_key` on `AcquisitionSerializer` and `InventoryDemo`). |
 
 ### Reading guide
@@ -177,19 +177,23 @@ Service [6482e2e](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/
 
 ### Operator workflow
 
-Choose a product in Stock inventory, import a batch and inspect its numbered outcomes. Create or select a customer, then choose Assign one item. Staff can reveal the code separately and hide it again. The shared history shows metadata by default.
+Choose a product in Stock inventory, import a batch and inspect its totals and numbered outcomes. `StockItems` computes accepted and rejected totals across the full batch (counting both `duplicate` and `invalid` statuses as rejected) without adding any endpoint or database field. All rows appear by default; enabling the English/Turkish **Show rejected only** (`Sadece reddedilenleri göster`) filter keeps the batch totals unchanged while preserving each rejected item’s original 1-based row number (`<li value={row.row}>` and an explicit `Row N` / `Satır N` label) and rejection reason. When an all-valid batch is filtered, the panel displays an empty-result notice (`No rejected rows in this batch.` / `Bu grupta reddedilen satır yok.`). Starting a new batch or switching products resets the filter and clears previous outcomes. Create or select a customer, then choose Assign one item. Staff can reveal the code separately and hide it again. The shared history shows metadata by default.
 
 ![Figure 6. The batch contained one valid entry, a duplicate and an invalid entry.](pa3/figures/results.png)
 
 Figure 6. The batch contained one valid entry, a duplicate and an invalid entry.
 
+![Figure 6b. Filtered import outcomes showing full-batch totals (2 accepted, 2 rejected) and preserved original row numbers (Row 3 duplicate, Row 4 invalid) with Show rejected only enabled.](pa3/figures/import-filter.png)
+
+Figure 6b. Filtered import outcomes showing full-batch totals (2 accepted, 2 rejected) and preserved original row numbers (Row 3 duplicate, Row 4 invalid) with Show rejected only enabled.
+
 ![Figure 7. The resulting assignment links customer 1 to item 4. The code remains hidden.](pa3/figures/assign.png)
 
 Figure 7. The resulting assignment links customer 1 to item 4. The code remains hidden.
 
-The Viewer sees quantities and item metadata. The Administrator also sees product editing, staff activation and a replenishment policy for the selected product. Under PA2 demo orders, the simulation lets an Administrator inspect a job’s state, recorded supplier (`Link` or `Voucher`), attempt count and next retry time, pause both suppliers or fail the next attempt.
+The Viewer sees quantities and item metadata only; import controls, totals, rejected-row filtering and customer assignment remain hidden, and imported codes are never echoed. The Administrator also sees product editing, staff activation and a replenishment policy for the selected product. Under PA2 demo orders, the simulation lets an Administrator inspect a job’s state, recorded supplier (`Link` or `Voucher`), attempt count and next retry time, pause both suppliers or fail the next attempt.
 
-Stock screen [e8d160c](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/e8d160c7fb2a67cf1301ec3bed7fa3232f6f3823). Assignment screen [59c534c](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/59c534caae7a2b66128f3f17b177c75a26631819). Picker label [47a0878](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/47a0878f295f01e4b722f78cbc4b0882b58f71d9). Captures from `8858fa0` in `104c8cd`, Task 4 row 10.
+Stock screen [e8d160c](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/e8d160c7fb2a67cf1301ec3bed7fa3232f6f3823). Import totals and rejected-row filter `2641cc1` (`docs/pa3/task-a-results.md`). Assignment screen [59c534c](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/59c534caae7a2b66128f3f17b177c75a26631819). Picker label [47a0878](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/47a0878f295f01e4b722f78cbc4b0882b58f71d9). Captures from `8858fa0` in `104c8cd`, Task 4 row 10; filtered import capture from `2641cc1` in `docs/pa3/figures/import-filter.png`.
 
 ## 11. External interfaces
 
@@ -278,6 +282,8 @@ The PA3 version sequence follows the repository design. This copy supersedes the
 | 0.4 | 2 Dec | Assignment API and dashboard. Design and evidence in [4a5e5d6](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/4a5e5d67eee52c1adef7621c86debd69ce765bc4). [PR #9](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/pull/9) merged. |
 | 0.5 | 3 Dec | Product strategies and two adapters in `3f9db86`. Verification summary in `9052abe`. |
 | 0.6 | 3 Dec | Conflict handling in `8858fa0`. Integrated evidence in `104c8cd`. Updated figures and commit mapping in this edition. |
+| 0.7 (Task A) | 4 Dec | Batch import totals, EN/TR rejected-row filter in `StockItems` (`2641cc1`), Figure 6b, and Deren’s independent second-computer AT-15 run (`docs/pa3/task-a-results.md`). |
+| 0.7 (Task B) | 4 Dec | Recorded supplier in the acquisition summary and demo panel (`323db30`). [AT-07 and AT-09 results](pa3/task-b-results.md). |
 
 ## 17. Open issues and submission status
 
@@ -291,7 +297,7 @@ The PA3 version sequence follows the repository design. This copy supersedes the
 
 ### Before the final demo
 
-Record two members’ independent setup runs for AT-15. Add the team’s import review and supplier display changes and their evidence. Publish the reviewed source, update the commit references and rerun the walkthrough on the exact submitted revision.
+Record two members’ independent setup runs for AT-15. Include the [Task A](pa3/task-a-results.md) and [Task B](pa3/task-b-results.md) results in the final exports. Publish the reviewed source, update the commit references and rerun the walkthrough on the exact submitted revision.
 
 ## Appendix A — Task matrices
 
@@ -300,8 +306,8 @@ Record two members’ independent setup runs for AT-15. Add the team’s import 
 | Contributor | Sections, figures and work | Evidence |
 | --- | --- | --- |
 | Ömer Kılınç | PA3 §§1–17, Figures 1–8, both appendices and verification, with Codex. PA2 service and worker design. | Register below |
-| Deren Berk | PA2 interface and walkthrough. PA3 import totals, rejected-row filter and independent setup are planned. | PA2 [d117699](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/d11769911115db4af8f25a36a14d8f83faeee271) |
-| Hasan Yiğit Sarı | PA2 architecture, model and provider diagrams; PA3 Task B supplier display during retry and `AT-07` / `AT-09` verification. | PA2 [fc1539a](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/fc1539a0d01eee001e3c705e1ac6488b00883246), [task-b-results.md](pa3/task-b-results.md) (`#12`) |
+| Deren Berk | PA2 interface and walkthrough. PA3 Task A import totals and rejected-row filter (`StockItems`), §10 and Figure 6b, inventory/README walkthrough updates, and second-computer AT-15 check (`docs/pa3/task-a-results.md`). | PA2 [d117699](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/d11769911115db4af8f25a36a14d8f83faeee271); PA3 `2641cc1` |
+| Hasan Yiğit Sarı | PA2 architecture, model and provider diagrams; PA3 Task B supplier display during retry and `AT-07` / `AT-09` verification. | PA2 [fc1539a](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/fc1539a0d01eee001e3c705e1ac6488b00883246), PA3 [PR #15](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/pull/15) and [Task B results](pa3/task-b-results.md) |
 
 ### Commit register
 
@@ -320,6 +326,8 @@ Published hashes link to GitHub. Local hashes identify unpushed revisions on ome
 | `9052abe` | Local | Task 3 acceptance summary. |
 | `8858fa0` | Local | Stale-edit prevention and pattern comments. |
 | `104c8cd` | Local | Workbook, screenshots and benchmark samples. |
+| `2641cc1` | Task A (`pa3-task-a-import-filter`) | Batch accepted/rejected totals and EN/TR `Show rejected only` filter in `StockItems` (`StaffInventory.tsx`, `styles.css`). |
+| `323db30` | Task B ([PR #15](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/pull/15)) | Read-only `provider_key` on `AcquisitionSerializer` and supplier labels in `InventoryDemo`. Verification record in `bc9d8c1`. |
 
 The repository task matrix tracks contributions across all deliverables. PA2 credit does not imply completion of a PA3 task.
 
@@ -333,7 +341,7 @@ Each row connects a PA1 requirement to its implementing symbol, commit and accep
 | --- | --- | --- |
 | FR-01–02, NFR-S02 | StaffView, StaffDetailView, AdministratorAccess and OperatorAccess. [e8d160c](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/e8d160c7fb2a67cf1301ec3bed7fa3232f6f3823), [f1f592b](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/f1f592b083cee2d080af3c923f2515c4dcc997ff) | AT-05 and AT-17. T1 r10, T3 r9, T4 r14–15. Role change, logout and disabled access. |
 | FR-03 | save_product and ProductDetailView. [e8d160c](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/e8d160c7fb2a67cf1301ec3bed7fa3232f6f3823) | AT-19. T4 r10. Administrator renamed the product. Operator write returned 403. |
-| FR-04–05, NFR-S01 | import_codes, protect, ProductsView and store_code. [e8d160c](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/e8d160c7fb2a67cf1301ec3bed7fa3232f6f3823), `3f9db86` | AT-01, AT-04, AT-13, AT-17. T1 r9, r12, T4 r9, r16. Counts, encryption, duplicates and logs. |
+| FR-04–05, NFR-S01 | import_codes, protect, ProductsView, store_code, and StockItems. [e8d160c](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/e8d160c7fb2a67cf1301ec3bed7fa3232f6f3823), `3f9db86`, `2641cc1` | AT-01, AT-04, AT-13, AT-17. T1 r9, r12, T4 r9, r16, and `docs/pa3/task-a-results.md` (AT-01, `import-filter.png`). Counts, totals, encryption, duplicates and logs. |
 | FR-06 | invalidate_item and Available.invalidate. [e8d160c](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/e8d160c7fb2a67cf1301ec3bed7fa3232f6f3823) | AT-12. T1 r11. Stock fell by one and the terminal record remained. |
 | FR-07 | CustomerSerializer and CustomerDetailView. [6482e2e](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/6482e2e3664ce89021153cc26bfbec11ffaba71c) | AT-19. T2 r14. Editing optional email preserved the ID and assignment. |
 | FR-08, FR-11, NFR-R01 | assign_item and Available.assign. [e8d160c](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/e8d160c7fb2a67cf1301ec3bed7fa3232f6f3823), [6482e2e](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/6482e2e3664ce89021153cc26bfbec11ffaba71c) | AT-02, AT-03, AT-08. T2 r9–10, r12. Allocation, empty stock and rollback. |
@@ -350,12 +358,12 @@ UC-01 uses CMP-01, 02, 03 and 08. UC-02 also uses CMP-04. Role checks apply to a
 | --- | --- | --- |
 | FR-12 | PolicyView, PolicySerializer and StockPolicy. `3f9db86`, `8858fa0` | AT-05, AT-16. T3 r9–10, r19. T4 r11–12. A conflicting edit cannot replace an active policy. |
 | FR-13 | demand, evaluate, FixedTarget and DemandAdaptive. `3f9db86` | AT-06, AT-16. T3 r11–13, r20. T4 r11. Boundaries, cooldown and idle reduction. |
-| FR-14–15, NFR-R02 | LinkAdapter, VoucherAdapter, store_code, complete_acquisition, AcquisitionSerializer.provider_key and InventoryDemo. [09a14a4](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/09a14a41e297807d8721fedaa1bf6a491f8569c3), `3f9db86`, `bc9d8c1` | AT-07, AT-09, AT-13. T3 r15–17, r20 and [task-b-results.md](pa3/task-b-results.md). Two distinct contracts, supplier identity preserved across retries. |
+| FR-14–15, NFR-R02 | LinkAdapter, VoucherAdapter, store_code, complete_acquisition, AcquisitionSerializer.provider_key and InventoryDemo. [09a14a4](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/09a14a41e297807d8721fedaa1bf6a491f8569c3), `3f9db86`, `323db30` | AT-07, AT-09, AT-13. T3 r15–17, r20 and [task-b-results.md](pa3/task-b-results.md). Two distinct contracts, supplier identity preserved across retries. |
 | FR-16 | PolicyView and claim_next. `3f9db86` | AT-06, AT-16. T3 r13–14. Lowering the target retained items and orders. |
-| NFR-U01 | StaffInventory and CustomerAssignments. [e8d160c](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/e8d160c7fb2a67cf1301ec3bed7fa3232f6f3823), [59c534c](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/59c534caae7a2b66128f3f17b177c75a26631819), [47a0878](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/47a0878f295f01e4b722f78cbc4b0882b58f71d9) | AT-10. T4 r10. Operator walkthrough and restricted Viewer action. |
+| NFR-U01 | StaffInventory (`StockItems`) and CustomerAssignments. [e8d160c](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/e8d160c7fb2a67cf1301ec3bed7fa3232f6f3823), [59c534c](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/59c534caae7a2b66128f3f17b177c75a26631819), [47a0878](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/47a0878f295f01e4b722f78cbc4b0882b58f71d9), `2641cc1` | AT-10. T4 r10 and `docs/pa3/task-a-results.md` (AT-10, `import-filter.png`). Operator walkthrough, EN/TR rejected-row filter, reset rules and restricted Viewer action. |
 | NFR-P01 | ProductsView and assign_item. [e8d160c](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/e8d160c7fb2a67cf1301ec3bed7fa3232f6f3823), [6482e2e](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/6482e2e3664ce89021153cc26bfbec11ffaba71c) | AT-14. T4 r13. Per-request samples in AT-14.csv, `104c8cd`. |
 | NFR-P02 | run_worker and claim_next. [09a14a4](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/09a14a41e297807d8721fedaa1bf6a491f8569c3), `3f9db86` | AT-18. T3 r18. Both calls finished before supplier delivery. |
-| NFR-PT01 | README and local lifecycle scripts. [09a14a4](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/09a14a41e297807d8721fedaa1bf6a491f8569c3), [f1f592b](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/f1f592b083cee2d080af3c923f2515c4dcc997ff), `8858fa0` | AT-15. T4 r17. Blocked pending two member runs on separate computers. |
+| NFR-PT01 | README and local lifecycle scripts. [09a14a4](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/09a14a41e297807d8721fedaa1bf6a491f8569c3), [f1f592b](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/commit/f1f592b083cee2d080af3c923f2515c4dcc997ff), `8858fa0`, `2641cc1` | AT-15. T4 r17 and `docs/pa3/task-a-results.md` (AT-15). Second-computer fresh setup passed on Deren’s Apple M4 at `2641cc1` with macOS Python PATH note; common final-SHA run pending integration. |
 
 UC-03 uses CMP-01, 02, 05 and 08. UC-04 uses CMP-03, 05, 06, 07 and 08.
 

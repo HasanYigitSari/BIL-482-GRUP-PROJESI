@@ -10,7 +10,7 @@
 
 ## Summary of Changes
 
-1. **Backend (`backend/api/serializers.py`):** Added read-only `provider_key` to `AcquisitionSerializer.Meta.fields` so `GET /api/v1/demo/inventory/` and `POST /api/v1/demo/inventory/` expose the supplier mapped onto the active `AcquisitionJob` snapshot.
+1. **Backend (`backend/api/inventory/serializers.py`):** Added read-only `provider_key` to `AcquisitionSerializer.Meta.fields` so `GET /api/v1/demo/inventory/` and `POST /api/v1/demo/inventory/` expose the supplier mapped onto the active `AcquisitionJob` snapshot.
 2. **Frontend API Types (`frontend/src/lib/inventory.ts`):** Extended `Acquisition` with `provider_key: string`.
 3. **Frontend Simulation Panel (`frontend/src/components/InventoryDemo.tsx`):** Rendered the job's recorded supplier (`Link` for `mock`, `Voucher` for `voucher`, plus localized Turkish labels) alongside the job state, attempt count, and next retry timestamp, reverting cleanly to `idle` without carrying over a supplier when `acquisition` is `null`.
 
