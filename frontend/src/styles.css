@@ -1611,6 +1611,103 @@ input:disabled {
 .stock-counts { display: flex; gap: 1rem 3rem; flex-wrap: wrap; }
 .stock-counts dd { margin: .25rem 0; font-size: 1.5rem; font-weight: 650; }
 .staff-panel summary, .legacy-demo > summary { cursor: pointer; padding: .7rem 0; font-weight: 600; }
+.import-results {
+  display: grid;
+  gap: .75rem;
+  padding: 1rem 1.1rem;
+  border-radius: .75rem;
+  background: var(--bg-surface-subtle);
+  border: 1px solid var(--border);
+}
+.import-results-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1.25rem;
+}
+.import-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.import-total {
+  display: inline-flex;
+  align-items: center;
+  padding: .3rem .7rem;
+  border-radius: 999px;
+  font-size: .8rem;
+  font-weight: 650;
+}
+.import-total-accepted {
+  background: var(--green-bg);
+  color: #6ee7b7;
+  border: 1px solid var(--green-border);
+}
+.import-total-rejected {
+  background: var(--red-bg);
+  color: #fca5a5;
+  border: 1px solid var(--red-border);
+}
+.staff-panel label.import-filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  margin: 0;
+  cursor: pointer;
+  font-size: .85rem;
+  color: var(--text-secondary);
+}
+.import-filter-toggle input {
+  width: 1rem;
+  height: 1rem;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.import-results-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: .4rem;
+}
+.import-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  padding: .45rem .7rem;
+  border-radius: .5rem;
+  font-size: .875rem;
+  border: 1px solid var(--border);
+  background: rgba(15, 23, 42, 0.55);
+}
+.import-row-accepted {
+  border-color: var(--green-border);
+}
+.import-row-duplicate,
+.import-row-invalid {
+  border-color: var(--red-border);
+}
+.import-row-num {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: .8rem;
+  font-weight: 650;
+  color: var(--accent);
+}
+.import-row-sep {
+  color: var(--text-dim);
+}
+.import-empty {
+  margin: 0;
+  padding: .75rem;
+  border-radius: .5rem;
+  border: 1px dashed var(--border-highlight);
+  color: var(--muted);
+  font-size: .85rem;
+}
 @media (min-width: 700px) {
   .staff-panel .staff-fields { grid-template-columns: 2fr 1fr auto; align-items: end; }
 }
