@@ -8,7 +8,7 @@ export type Order = {
 };
 export type OrderPage = { count: number; next: string | null; previous: string | null; results: Order[] };
 export type Acquisition = {
-  state: 'queued' | 'running' | 'retry' | 'blocked'; attempts: number;
+  state: 'queued' | 'running' | 'retry' | 'blocked'; provider_key: string; attempts: number;
   retry_at: string | null; error_code: string; message: string; updated_at: string;
 };
 export type DemoProduct = {
