@@ -128,16 +128,17 @@ No automated tests or test dependencies are included. Browser/authenticator beha
 
 ## Documentation
 
-The numbered course documents are in `docs/`, assignment briefs and policies are in `docs/assignments/`, and supporting artwork is in `docs/_assets/`.
+Each dated assignment folder contains the Markdown sources and their Word or PDF copies. The [task matrix](docs/TASK_MATRIX.md) records contributions and verification. Shared diagrams are in [docs/_assets/](docs/_assets/). Git ignores `docs/_misc/`.
 
 | Document | Purpose |
 | --- | --- |
 | [Project summary](docs/assignments/project-summary.md) | Overall project goals and planned scope. |
-| [Project definition](docs/1_Project%20Definition%20Document.md) | Objectives, audience, features, and success criteria. |
-| [Project plan](docs/2_Project%20Plan%20Document.md) | Course delivery plan and responsibilities. |
-| [Software requirements](docs/3_Software%20Requirements%20Specification%20Document.md) | Requirements, use cases, and associated diagrams. |
-| [Software design document](docs/4_Software%20Design%20Document.md) | PA2 draft for UC-04, including current design, remaining requirements, traceability, and an embedded document task matrix. |
-| [PA3 design document](docs/5_Software%20Design%20Document.md) | Version 0.6 covers UC-01–04. See the [PDF](docs/pa3/PA3%20Software%20Design%20Document.pdf), [editable DOCX](docs/pa3/PA3%20Software%20Design%20Document.docx), [Excel report](docs/pa3/PA3%20Acceptance%20Results.xlsx) and [benchmark samples](docs/pa3/AT-14.csv). |
+| PA1 · [Project definition](docs/PA1%20%E2%80%93%2011.10.2026/1_Project%20Definition%20Document.md) · [Word](docs/PA1%20%E2%80%93%2011.10.2026/Project%20Definition%20Document.docx) | Objectives, audience, features, and success criteria. |
+| PA1 · [Project plan](docs/PA1%20%E2%80%93%2011.10.2026/2_Project%20Plan%20Document.md) · [Word](docs/PA1%20%E2%80%93%2011.10.2026/Project%20Plan%20Document.docx) | Course delivery plan and responsibilities. |
+| PA1 · [Software requirements](docs/PA1%20%E2%80%93%2011.10.2026/3_Software%20Requirements%20Specification%20Document.md) · [Word](docs/PA1%20%E2%80%93%2011.10.2026/Software%20Requirements%20Specification%20Document.docx) | Requirements, use cases, and diagrams. |
+| PA2 · [Software design](docs/PA2%20%E2%80%93%2008.11.2026/4_Software%20Design%20Document.md) · [Word](docs/PA2%20%E2%80%93%2008.11.2026/Software%20Design%20Document.docx) · [PDF](docs/PA2%20%E2%80%93%2008.11.2026/Software%20Design%20Document.pdf) | Historical UC-04 prototype and requirements traceability. |
+| PA3 · [Software design](docs/PA3%20%E2%80%93%2005.12.2026/5_Software%20Design%20Document.md) · [Word](docs/PA3%20%E2%80%93%2005.12.2026/Software%20Design%20Document.docx) · [PDF](docs/PA3%20%E2%80%93%2005.12.2026/Software%20Design%20Document.pdf) | The version 0.7 Markdown source covers UC-01–04. |
+| PA3 · [Test report](docs/PA3%20%E2%80%93%2005.12.2026/Test%20Report.xlsx) · [PDF snapshot](docs/PA3%20%E2%80%93%2005.12.2026/Test%20Report%20-%20Snapshot.pdf) | Acceptance results and [archived AT-14 benchmark samples](https://github.com/HasanYigitSari/BIL-482-GRUP-PROJESI/blob/5e63ac5913f1d6467d5c9473f81f03dd45899a56/docs/pa3/AT-14.csv). |
 | [PA1 assignment brief](docs/assignments/Project_Assignment_1.pdf) | Original planning and requirements assignment. |
 | [PA2 assignment brief](docs/assignments/Project_Assignment_2.pdf) | Selected use case implementation and software design deliverables. |
 | [Assignment policy](docs/assignments/assignment-policy.md) | Group contributions and evaluation requirements. |

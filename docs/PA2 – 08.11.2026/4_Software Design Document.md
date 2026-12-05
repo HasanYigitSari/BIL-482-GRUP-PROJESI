@@ -47,7 +47,7 @@ Sections 1–17 follow the PA2 outline. Diagram descriptions below will be repla
 
 ## 1. System Overview
 
-DAFS manages shared digital inventory for one organization. UC-04 replenishes stock through suppliers while preserving existing items and assignments. The [SRS](3_Software%20Requirements%20Specification%20Document.md), Sections 6.4 and 10.5, maps this use case to Adapter, supported by Strategy.
+DAFS manages shared digital inventory for one organization. UC-04 replenishes stock through suppliers while preserving existing items and assignments. The [SRS](../PA1%20%E2%80%93%2011.10.2026/3_Software%20Requirements%20Specification%20Document.md), Sections 6.4 and 10.5, maps this use case to Adapter, supported by Strategy.
 
 The current application uses React/TypeScript/Vite, Django REST Framework, PostgreSQL, and a separate Python inventory worker. It demonstrates replenishment of one mock product toward a configurable available-stock target. Pending orders also cause acquisition, including when the target is zero.
 
@@ -59,7 +59,7 @@ The system contains the browser application, API, database, and worker. In UC-04
 
 The mock provider runs locally without network calls. Signed-in users can inspect stock and use shared simulation controls; Administrator authorization is not implemented.
 
-Passkeys and Django sessions provide supporting authentication. See the [authentication guide](architecture/authentication.md).
+Passkeys and Django sessions provide supporting authentication. See the [authentication guide](../architecture/authentication.md).
 
 ## 3. Key Features and Functionality
 
@@ -84,15 +84,15 @@ Current successful acquisition flow:
 - One organization, one seeded demonstration product, and one active inventory worker per database.
 - Safe replay requires provider idempotency or reconciliation. The mock returns the same result for the same UUID.
 - Mock URLs use `example.invalid`; they are synthetic and have no usable commercial value.
-- The local environment uses macOS, Python 3.14, Node.js 24, PostgreSQL 17, and a WebAuthn-capable browser/authenticator, as documented in the [README](../README.md).
-- Python and frontend dependency versions are recorded in [requirements.txt](../backend/requirements.txt), [package.json](../frontend/package.json), and [package-lock.json](../frontend/package-lock.json).
+- The local environment uses macOS, Python 3.14, Node.js 24, PostgreSQL 17, and a WebAuthn-capable browser/authenticator, as documented in the [README](../../README.md).
+- Python and frontend dependency versions are recorded in [requirements.txt](../../backend/requirements.txt), [package.json](../../frontend/package.json), and [package-lock.json](../../frontend/package-lock.json).
 - Initial dependency installation requires network access.
 
 ## 5. Architectural Design
 
 ### 5.1 System Architecture Diagram (High-Level)
 
-![System Architecture Diagram](/docs/_assets/uc04-system-architecture.png)
+![System Architecture Diagram](../_assets/uc04-system-architecture.png)
 
 *Figure 5.1: High-Level System Architecture and Deployment Topology.*
 
@@ -126,13 +126,13 @@ The table retains SRS component IDs and identifies incomplete responsibilities.
 
 | Component | Implementation | Responsibility and boundary |
 | --- | --- | --- |
-| CMP-01 Dashboard | [Inventory.tsx](../frontend/src/components/Inventory.tsx), [InventoryDemo.tsx](../frontend/src/components/InventoryDemo.tsx) | Display stock, personal orders, and local simulation controls. |
-| CMP-02 API and access control | [views.py](../backend/api/inventory/views.py), [serializers.py](../backend/api/inventory/serializers.py) | Authenticate requests, validate input, and return permitted data. Staff roles remain missing. |
-| CMP-03 Inventory service | [services.py](../backend/api/inventory/services.py) | Query available stock, store acquired items, and coordinate allocation. Encryption and full item lifecycle behavior remain missing. |
-| CMP-05 Policy service | `needs_supply` in [services.py](../backend/api/inventory/services.py) | Current fixed-target decision. An interchangeable Strategy implementation is not present. |
-| CMP-06 Background worker | [worker.py](../backend/api/inventory/worker.py) | Own the worker lock, claim jobs, call the provider, and persist outcomes. |
-| CMP-07 Supplier integration | [providers.py](../backend/api/inventory/providers.py) | Provider protocol, registry, mock implementation, and output validation. Two translating adapters remain missing. |
-| CMP-08 Persistence | [models.py](../backend/api/models.py), [inventory migration](../backend/api/migrations/0002_inventory.py) | Store products, items, jobs, orders, and controls; enforce database constraints. |
+| CMP-01 Dashboard | [Inventory.tsx](../../frontend/src/components/Inventory.tsx), [InventoryDemo.tsx](../../frontend/src/components/InventoryDemo.tsx) | Display stock, personal orders, and local simulation controls. |
+| CMP-02 API and access control | [views.py](../../backend/api/inventory/views.py), [serializers.py](../../backend/api/inventory/serializers.py) | Authenticate requests, validate input, and return permitted data. Staff roles remain missing. |
+| CMP-03 Inventory service | [services.py](../../backend/api/inventory/services.py) | Query available stock, store acquired items, and coordinate allocation. Encryption and full item lifecycle behavior remain missing. |
+| CMP-05 Policy service | `needs_supply` in [services.py](../../backend/api/inventory/services.py) | Current fixed-target decision. An interchangeable Strategy implementation is not present. |
+| CMP-06 Background worker | [worker.py](../../backend/api/inventory/worker.py) | Own the worker lock, claim jobs, call the provider, and persist outcomes. |
+| CMP-07 Supplier integration | [providers.py](../../backend/api/inventory/providers.py) | Provider protocol, registry, mock implementation, and output validation. Two translating adapters remain missing. |
+| CMP-08 Persistence | [models.py](../../backend/api/models.py), [inventory migration](../../backend/api/migrations/0002_inventory.py) | Store products, items, jobs, orders, and controls; enforce database constraints. |
 
 ### 6.3 Interfaces Between Components
 
@@ -144,7 +144,7 @@ The table retains SRS component IDs and identifies incomplete responsibilities.
 
 ### 6.4 Component Diagrams
 
-![Component Diagram](/docs/_assets/uc04-components.png)
+![Component Diagram](../_assets/uc04-components.png)
 
 *Figure 6.4: Subsystem Component and Module Dependencies.*
 
@@ -155,7 +155,7 @@ The component diagram outlines module dependencies across frontend, API, worker,
 
 ### 7.1 Data Model / ER Diagram
 
-![Data Model ER Diagram](/docs/_assets/uc04-data-model.png)
+![Data Model ER Diagram](../_assets/uc04-data-model.png)
 
 *Figure 7.1: Entity-Relationship Diagram for UC-04 Replenishment Domain.*
 
@@ -170,7 +170,7 @@ Runtime configuration is in the ignored `backend/.env`; generated logs and proce
 
 ### 7.3 Data Flow Diagrams
 
-![Data Flow Diagram](/docs/_assets/uc04-data-flow.png)
+![Data Flow Diagram](../_assets/uc04-data-flow.png)
 
 *Figure 7.3: Data Flow Diagram for UC-04 Background Replenishment.*
 
@@ -199,7 +199,7 @@ UC-04 requires **Adapter, supported by Strategy**. Both remain incomplete.
 | Adapter | `Provider`, registry, `MockProvider`, and normalized result type | Two different supplier contracts and translating adapters. |
 | Strategy | `needs_supply` checks pending orders and a fixed target | Interchangeable policies, validated settings, and agreed demand evaluation. |
 
-![Provider Interface Class Diagram](/docs/_assets/uc04-provider-interface.png)
+![Provider Interface Class Diagram](../_assets/uc04-provider-interface.png)
 
 *Figure 8.1: UML Class Diagram for Provider Interface (Adapter Pattern).*
 
@@ -222,7 +222,7 @@ Jobs snapshot the provider mapping when created. Retries therefore cannot silent
 
 The worker processes one acquisition per pass. Retries use delays of 5, 10, 20, 40, then 60 seconds. Target reductions can leave unattempted jobs dormant; attempted jobs retain their identity. Blocked work requires explicit retry.
 
-These behaviors are documented in the [inventory architecture guide](architecture/inventory.md). Runtime acceptance results remain to be recorded against the final submission commit.
+These behaviors are documented in the [inventory architecture guide](../architecture/inventory.md). Runtime acceptance results remain to be recorded against the final submission commit.
 
 ## 10. User Interface Design
 
@@ -264,7 +264,7 @@ These current endpoints are under `/api/v1/`. All require an active session, POS
 | `POST orders/` | `product_id`, `request_id` | Supporting demand trigger; 201 for a new order, 200 for an identical replay. |
 | `GET orders/?page=1` | Page number | Current user's history, 20 orders per page. |
 
-Demo routes return 404 outside local development and are not an Administrator API. Handled errors use `{code, message}` with 400/404/409 for validation, missing records, or conflicts. See the [inventory guide](architecture/inventory.md).
+Demo routes return 404 outside local development and are not an Administrator API. Handled errors use `{code, message}` with 400/404/409 for validation, missing records, or conflicts. See the [inventory guide](../architecture/inventory.md).
 
 ### 11.2 Third-party Systems
 
@@ -303,7 +303,7 @@ The current mock has a fixed delay. Timeout and uncertain-result behavior for th
 
 ### 13.2 Logging Mechanisms
 
-The `api.inventory` logger records job/order IDs, attempts, event names, states, and sanitized failure codes. Raw provider exceptions and delivered URLs are not logged by these event calls. Inventory worker output goes to `.local/inventory.log`; startup and other service logs are documented in the [runtime guide](architecture/local-runtime.md).
+The `api.inventory` logger records job/order IDs, attempts, event names, states, and sanitized failure codes. Raw provider exceptions and delivered URLs are not logged by these event calls. Inventory worker output goes to `.local/inventory.log`; startup and other service logs are documented in the [runtime guide](../architecture/local-runtime.md).
 
 ## 14. Design for Testability
 
@@ -319,11 +319,11 @@ Coverage includes both suppliers and policies, invalid/duplicate results, recove
 
 The local application uses `localhost:5173` for the browser, `127.0.0.1:8000` for Django, and `127.0.0.1:5433` for the project PostgreSQL cluster. Vite proxies API requests. The worker has no listening port.
 
-[.env.example](../backend/.env.example) defines placeholder configuration for local mode, Django/database secrets, database connection details, and WebAuthn RP/origin. Setup generates local secrets in the ignored environment file. The supported local passkey origin is exactly `http://localhost:5173`.
+[.env.example](../../backend/.env.example) defines placeholder configuration for local mode, Django/database secrets, database connection details, and WebAuthn RP/origin. Setup generates local secrets in the ignored environment file. The supported local passkey origin is exactly `http://localhost:5173`.
 
 ### 15.2 Packaging and Dependencies
 
-From the repository root, `make start` prepares dependencies/configuration, starts the isolated database, applies migrations, and starts the worker, backend, and frontend. `make stop` preserves data; `make clear` permanently removes generated project state and dependencies. Detailed prerequisites and instructions are in the [README](../README.md).
+From the repository root, `make start` prepares dependencies/configuration, starts the isolated database, applies migrations, and starts the worker, backend, and frontend. `make stop` preserves data; `make clear` permanently removes generated project state and dependencies. Detailed prerequisites and instructions are in the [README](../../README.md).
 
 The deliverable consists of source, migrations, dependency manifests/lockfile, lifecycle scripts, and documentation. Generated secrets, database files, installed dependencies, and runtime logs are excluded from Git. Production deployment is not configured. Record a successful fresh-checkout demonstration before final submission.
 
@@ -384,10 +384,10 @@ PA1 IDs are retained. Implementation status is based on code inspection; all tes
 
 ## References
 
-1. [Project Assignment 2](assignments/Project_Assignment_2.pdf), pages 1–3: deliverables, contribution requirements, pattern comments, traceability, and SDD outline.
-2. [Project Assignment 1](assignments/Project_Assignment_1.pdf): term-wide table-of-contents requirement and PA1 deliverables.
-3. [Project Definition Document](1_Project%20Definition%20Document.md), version 2.0.
-4. [Project Plan Document](2_Project%20Plan%20Document.md), version 2.0: acceptance planning and contribution expectations.
-5. [Software Requirements Specification Document](3_Software%20Requirements%20Specification%20Document.md), version 2.0: UC-04, FR/NFR definitions, component/pattern mappings, and AT identifiers.
-6. [Architecture index](architecture/README.md), [inventory](architecture/inventory.md), [authentication](architecture/authentication.md), and [local runtime](architecture/local-runtime.md): current implementation boundaries.
-7. [Assignment policy](assignments/assignment-policy.md): individual contributions and shared project understanding.
+1. [Project Assignment 2](../assignments/Project_Assignment_2.pdf), pages 1–3: deliverables, contribution requirements, pattern comments, traceability, and SDD outline.
+2. [Project Assignment 1](../assignments/Project_Assignment_1.pdf): term-wide table-of-contents requirement and PA1 deliverables.
+3. [Project Definition Document](../PA1%20%E2%80%93%2011.10.2026/1_Project%20Definition%20Document.md), version 2.0.
+4. [Project Plan Document](../PA1%20%E2%80%93%2011.10.2026/2_Project%20Plan%20Document.md), version 2.0: acceptance planning and contribution expectations.
+5. [Software Requirements Specification Document](../PA1%20%E2%80%93%2011.10.2026/3_Software%20Requirements%20Specification%20Document.md), version 2.0: UC-04, FR/NFR definitions, component/pattern mappings, and AT identifiers.
+6. [Architecture index](../architecture/README.md), [inventory](../architecture/inventory.md), [authentication](../architecture/authentication.md), and [local runtime](../architecture/local-runtime.md): current implementation boundaries.
+7. [Assignment policy](../assignments/assignment-policy.md): individual contributions and shared project understanding.

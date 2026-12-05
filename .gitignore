@@ -2,6 +2,9 @@
 # Put generated exports and packages in output/, build/, or dist/.
 # Ignore rules do not detect secrets embedded in otherwise trackable files.
 
+# Local documentation files
+/docs/_misc/
+
 # Operating system metadata
 .DS_Store
 .AppleDouble
