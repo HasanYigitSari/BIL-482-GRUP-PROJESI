@@ -67,6 +67,7 @@ function StockItems({ product, canEdit, refresh }: { product: Product; canEdit: 
   const tr = useLocale().locale === 'tr';
   const [codes, setCodes] = useState('');
   const [rows, setRows] = useState<Outcome[]>([]);
+  const [rejectedOnly, setRejectedOnly] = useState(false);
   const [page, setPage] = useState(1);
   const [items, setItems] = useState<ItemPage | null>(null);
   const [revision, setRevision] = useState(0);
@@ -89,6 +90,7 @@ function StockItems({ product, canEdit, refresh }: { product: Product; canEdit: 
       } else {
         const result = await api<{ rows: Outcome[] }>(`${url}import/`, { codes: codes.split(/\r?\n/) });
         setRows(result.rows);
+        setRejectedOnly(false);
         setCodes('');
         setPage(1);
       }
@@ -104,19 +106,56 @@ function StockItems({ product, canEdit, refresh }: { product: Product; canEdit: 
     available: tr ? 'Kullanılabilir' : 'Available', assigned: tr ? 'Atanmış' : 'Assigned',
     invalidated: tr ? 'Geçersiz' : 'Invalidated',
   };
+  const acceptedCount = rows.filter(row => row.status === 'accepted').length;
+  const rejectedCount = rows.length - acceptedCount;
+  const visibleRows = rejectedOnly ? rows.filter(row => row.status !== 'accepted') : rows;
   return <>
-    {canEdit && <form onSubmit={event => { event.preventDefault(); void mutate(); }}>
-      <label>{tr ? 'Kodları içe aktar' : 'Import codes'}
-        <textarea rows={4} required maxLength={60000} autoComplete="off" spellCheck={false}
-          value={codes} onChange={event => setCodes(event.target.value)} />
-      </label>
-      <small>{tr ? 'Satır başına bir kod, en fazla 100 satır. Her kod boşluksuz 1–2000 karakter olmalıdır.' :
-        'One code per line, up to 100 rows. Each code takes 1–2,000 characters without spaces.'}</small>
-      <button className="button primary compact" disabled={busy}>{tr ? 'İçe aktar' : 'Import batch'}</button>
-      {rows.length > 0 && <ol aria-label={tr ? 'Satır sonuçları' : 'Import results'} aria-live="polite">
-        {rows.map(row => <li key={row.row}>{statusLabels[row.status]}</li>)}
-      </ol>}
-    </form>}
+    {canEdit && <>
+      <form onSubmit={event => { event.preventDefault(); void mutate(); }}>
+        <label>{tr ? 'Kodları içe aktar' : 'Import codes'}
+          <textarea rows={4} required maxLength={60000} autoComplete="off" spellCheck={false}
+            value={codes} onChange={event => setCodes(event.target.value)} />
+        </label>
+        <small>{tr ? 'Satır başına bir kod, en fazla 100 satır. Her kod boşluksuz 1–2000 karakter olmalıdır.' :
+          'One code per line, up to 100 rows. Each code takes 1–2,000 characters without spaces.'}</small>
+        <button className="button primary compact" disabled={busy}>{tr ? 'İçe aktar' : 'Import batch'}</button>
+      </form>
+      {rows.length > 0 && <div className="import-results" aria-live="polite">
+        <div className="import-results-header">
+          <div className="import-totals" role="status">
+            <span className="import-total import-total-accepted">
+              {tr ? `${acceptedCount} kabul edildi` : `${acceptedCount} accepted`}
+            </span>
+            <span className="import-total import-total-rejected">
+              {tr ? `${rejectedCount} reddedildi` : `${rejectedCount} rejected`}
+            </span>
+          </div>
+          <label className="import-filter-toggle">
+            <input
+              type="checkbox"
+              checked={rejectedOnly}
+              onChange={event => setRejectedOnly(event.target.checked)}
+            />
+            <span>{tr ? 'Sadece reddedilenleri göster' : 'Show rejected only'}</span>
+          </label>
+        </div>
+        {visibleRows.length === 0 ? (
+          <p className="import-empty" role="status">
+            {tr ? 'Bu grupta reddedilen satır yok.' : 'No rejected rows in this batch.'}
+          </p>
+        ) : (
+          <ol className="import-results-list" aria-label={tr ? 'Satır sonuçları' : 'Import results'}>
+            {visibleRows.map(row => (
+              <li key={row.row} value={row.row} className={`import-row import-row-${row.status}`}>
+                <span className="import-row-num">{tr ? `Satır ${row.row}` : `Row ${row.row}`}</span>
+                <span className="import-row-sep" aria-hidden="true">—</span>
+                <span>{statusLabels[row.status]}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>}
+    </>}
     {error && <p className="error" role="alert">{error}</p>}
     <h3>{tr ? 'Envanter kayıtları' : 'Inventory items'}</h3>
     {items?.results.length === 0 && <p>{tr ? 'Bu ürün için kayıt yok.' : 'No items for this product yet.'}</p>}
